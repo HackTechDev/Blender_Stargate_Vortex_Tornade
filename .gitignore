@@ -1,0 +1,14 @@
+# Généré par Blender / Python
+*.blend1
+*.blend@
+__pycache__/
+
+# Scène régénérable avec : blender -b --python kawoosh.py
+*.blend
+
+# Rendus et vidéos (lourds, régénérables)
+renders/
+*.mp4
+*.mov
+*.png
+!reference/*.png
