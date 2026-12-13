@@ -1,8 +1,8 @@
 """Courbes d'animation : valeur de chaque effet en fonction du numéro d'image."""
 import math
 from .params import (
-    BEAT_COUNT, BEAT_DELAY, BEAT_FRAMES, BEAT_RIPPLE, BEAT_THUMPS, FPS, R_INNER, SLAM_RIPPLE,
-    T_FORM, T_GONE, T_HOLD, T_OPEN, T_PEAK, T_SETTLE, WAVE_SPEED,
+    BEAT_COUNT, BEAT_DELAY, BEAT_FRAMES, BEAT_RIPPLE, BEAT_THUMPS, CALM_SECONDS, FPS, GATE_PUSH,
+    GATE_REBOUND, R_INNER, SLAM_RIPPLE, T_FORM, T_GONE, T_HOLD, T_OPEN, T_PEAK, T_SETTLE, WAVE_SPEED,
 )
 
 
@@ -44,7 +44,7 @@ def swirl_speed(f):
     t = min(1.0, (f - T_HOLD) / (T_GONE - T_HOLD))
     if f <= T_GONE:
         return 1.6 + 2.4 * t      # au-delà, les stries sembleraient tourner à l’envers à 24 i/s
-    return max(0.9, 4.0 - 3.1 * (f - T_GONE) / FPS)   # se calme en 1 s
+    return max(0.9, 4.0 - 3.1 * (f - T_GONE) / (CALM_SECONDS * FPS))   # se calme en CALM_SECONDS
 
 
 def mist_at(f):
@@ -121,13 +121,45 @@ def wave_events():
     for i in range(BEAT_COUNT):
         for c, _, k in BEAT_THUMPS:
             events.append((T_SETTLE + (i + c) * BEAT_FRAMES, BEAT_RIPPLE * k))
-    events.append((T_GONE, SLAM_RIPPLE))        # le vortex rentre : l'horizon encaisse le choc
+    # le vortex rentre : l'horizon encaisse le choc, puis des ondes de plus en plus faibles
+    life = (R_INNER + 0.8) / WAVE_SPEED         # durée de vie d'une onde (voir waves_at)
+    t = 0.0
+    while t == 0.0 or t <= CALM_SECONDS - life:
+        events.append((T_GONE + t * FPS, SLAM_RIPPLE * math.exp(-t / (0.4 * CALM_SECONDS))))
+        t += max(0.4, life / 2)                 # deux ondes visibles au plus (slots de waves_at)
     return sorted(events)
 
 
 def calm_at(f):
     """0 = horizon en tourbillon ; 1 = surface d'eau calme (après l'aspiration)."""
-    return smoothstep((f - T_GONE + 6) / (FPS + 6))
+    return smoothstep((f - T_GONE + 6) / (CALM_SECONDS * FPS + 6))
+
+
+# formes circulaires d'une membrane tendue : (zéro de la fonction de Bessel J0, poids au choc).
+# La première est une large cuvette ; les suivantes resserrent le creux en entonnoir.
+MEMBRANE_MODES = ((2.405, 1.0), (5.520, 0.35), (8.654, 0.2), (11.792, 0.1))
+
+
+def push_at(f):
+    """Déplacement (m) du centre de l'horizon, < 0 vers l'arrière de la Porte : un seul recul ample,
+    un seul retour vers l'avant, puis plat. Pas d'oscillation, comme dans la série."""
+    u = (f - T_GONE) / (FPS * CALM_SECONDS)         # 0 = choc, 1 = horizon stabilisé
+    back, front, flat = 0.125, 0.40, 0.75           # recul maximal, avancée maximale, retour à plat
+    if u <= 0 or u >= flat:
+        return 0.0
+    if u <= back:
+        return -GATE_PUSH * (1 - (1 - u / back) ** 2)     # départ brutal, puis freine
+    if u <= front:
+        return -GATE_PUSH + (GATE_PUSH + GATE_REBOUND) * smoothstep((u - back) / (front - back))
+    return GATE_REBOUND * (1 - smoothstep((u - front) / (flat - front)))
+
+
+def membrane_at(f):
+    """Amplitude (m) de chaque forme de la membrane ; leur somme au centre vaut push_at(f).
+    Le creux commence en entonnoir, puis s'élargit en cuvette."""
+    fine = 1 - smoothstep((f - T_GONE) / (FPS * 0.40 * CALM_SECONDS))
+    weights = [k if i == 0 else k * fine for i, (_, k) in enumerate(MEMBRANE_MODES)]
+    return [push_at(f) * k / sum(weights) for k in weights]
 
 
 def waves_at(f, events, slots=2):

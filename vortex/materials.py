@@ -169,6 +169,10 @@ def build_haze():
                                         rotation=(math.radians(90), 0, 0))
     haze = bpy.context.active_object
     haze.name = "Haze"
+    # face avant (z local > 0) repoussée au-delà du rayon d'atténuation : sinon la brume est coupée net
+    for v in haze.data.vertices:
+        if v.co.z > 0:
+            v.co.z = 3.7
     m, amount = mist_material("HazeMat", 0.25, 0.55, radial=3.6)
     haze.data.materials.append(m)
     return amount

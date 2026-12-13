@@ -1,7 +1,8 @@
 """La Porte : anneau et horizon des événements."""
 import bpy
 import math
-from .params import CALM_RIPPLE, RING_MAJOR, RING_MINOR, R_INNER, SEED
+from .params import CALM_RIPPLE, GATE_PUSH, RING_MAJOR, RING_MINOR, R_INNER, SEED
+from .timing import MEMBRANE_MODES
 from .utils import bsdf_in, new_mat
 
 
@@ -22,17 +23,63 @@ def build_ring():
     return ring
 
 
+def bessel_j0(x):
+    """Fonction de Bessel J0 (série entière, précise pour x < 15) : profil d'une membrane tendue."""
+    total = term = 1.0
+    for k in range(1, 40):
+        term *= -(x / 2) ** 2 / k ** 2
+        total += term
+    return total
+
+
+def build_membrane(rings=64, segments=128):
+    """Disque déformable, fixé à l'anneau par son bord.
+    Renvoie (objet, clés de forme) : une clé par mode, dont la valeur est l'amplitude en mètres."""
+    radius = R_INNER + 0.02
+    verts, faces = [(0.0, 0.0, 0.0)], []
+    for i in range(1, rings + 1):
+        for j in range(segments):
+            a = 2 * math.pi * j / segments
+            verts.append((radius * i / rings * math.cos(a), radius * i / rings * math.sin(a), 0.0))
+    for j in range(segments):
+        k = (j + 1) % segments
+        faces.append((0, 1 + j, 1 + k))
+        for i in range(rings - 1):
+            a, b = 1 + i * segments, 1 + (i + 1) * segments
+            faces.append((a + j, b + j, b + k, a + k))
+    mesh = bpy.data.meshes.new("EventHorizon")
+    mesh.from_pydata(verts, [], faces)
+    mesh.polygons.foreach_set('use_smooth', [True] * len(faces))
+    mesh.update()
+    disc = bpy.data.objects.new("EventHorizon", mesh)
+    bpy.context.collection.objects.link(disc)
+
+    disc.shape_key_add(name="Plat")
+    keys = []
+    for n, (zero, _) in enumerate(MEMBRANE_MODES):
+        key = disc.shape_key_add(name="Mode%d" % (n + 1))
+        key.slider_min, key.slider_max = -10.0, 10.0
+        for i in range(rings + 1):
+            z = bessel_j0(zero * i / rings)
+            for v in ((0,) if i == 0 else range(1 + (i - 1) * segments, 1 + i * segments)):
+                key.data[v].co.z = z
+        key.value = 0.0
+        keys.append(key)
+    return disc, keys
+
+
 def build_horizon():
-    """Horizon des événements : disque d'eau lumineuse en tourbillon.
-    Pilotes animés (nœuds Valeur) : 'open' (formation depuis le bord), 'flash', 'swirl' (angle)."""
-    bpy.ops.mesh.primitive_circle_add(vertices=128, radius=R_INNER + 0.02, fill_type='NGON')
-    disc = bpy.context.active_object
-    disc.name = "EventHorizon"
-    disc.rotation_euler = (math.radians(90), 0, 0)
+    """Horizon des événements : membrane d'eau lumineuse en tourbillon.
+    Pilotes animés (nœuds Valeur) : 'open' (formation depuis le bord), 'flash', 'swirl' (angle) ;
+    'modes' : clés de forme de la membrane (voir membrane_at)."""
+    disc, modes = build_membrane()
+    disc.rotation_euler = (math.radians(90), 0, 0)      # z local > 0 : vers l'avant de la Porte
     m, n, l = new_mat("HorizonMat")
     b = n['Principled BSDF']
     b.inputs['Base Color'].default_value = (0.15, 0.35, 0.75, 1)
     b.inputs['Roughness'].default_value = 0.05
+    # pas de reflets : creusée, la membrane renverrait l'image carrée du projecteur
+    bsdf_in(b, 'Specular IOR Level', 'Specular').default_value = 0.0
     bsdf_in(b, 'Emission Color', 'Emission').default_value = (0.35, 0.6, 1.0, 1)
 
     def val(name, v):
@@ -77,7 +124,7 @@ def build_horizon():
     angle = mth('MULTIPLY', angle, mth('SUBTRACT', 1.0, mth('MULTIPLY', v_calm.outputs[0], 0.8)))
     rot = n.new('ShaderNodeVectorRotate')
     rot.rotation_type = 'Z_AXIS'
-    l.new(coord.outputs['Object'], rot.inputs['Vector'])
+    l.new(flat.outputs[0], rot.inputs['Vector'])     # sans z : le motif suit la membrane déformée
     l.new(angle, rot.inputs['Angle'])
 
     tex = n.new('ShaderNodeTexNoise')
@@ -113,6 +160,11 @@ def build_horizon():
     glow = mth('MULTIPLY', ramp.outputs['Result'],
                mth('MAXIMUM', mth('ADD', 1.0, mth('ADD', mth('MULTIPLY', height, 1.7),
                                                      mth('MULTIPLY', crest, 0.6))), 0.05))
+    # relief de la membrane : creux plus sombres, bosses plus claires (sans effet à plat)
+    # réglé sur GATE_PUSH : le dégradé couvre toute la profondeur du creux
+    shade = 0.75 / max(GATE_PUSH, 0.9)
+    relief = mth('MINIMUM', mth('MAXIMUM', mth('ADD', 1.0, mth('MULTIPLY', sxyz.outputs['Z'], shade)), 0.2), 1.6)
+    glow = mth('MULTIPLY', glow, relief)
     l.new(mth('MULTIPLY', glow, v_flash.outputs[0]), bsdf_in(b, 'Emission Strength'))
     bump = n.new('ShaderNodeBump')
     bump.inputs['Strength'].default_value = 0.6
@@ -135,4 +187,5 @@ def build_horizon():
     out = n['Material Output']
     l.new(mix.outputs[0], out.inputs['Surface'])
     disc.data.materials.append(m)
-    return {'open': v_open, 'flash': v_flash, 'swirl': v_swirl, 'waves': waves, 'calm': v_calm}
+    return {'open': v_open, 'flash': v_flash, 'swirl': v_swirl, 'waves': waves, 'calm': v_calm,
+            'modes': modes}
