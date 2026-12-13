@@ -6,7 +6,7 @@ from .params import (
 )
 from .timing import (
     beat_at, beat_phase_at, calm_at, collapse_at, extend_at, flash_at, haze_at, horizon_open_at,
-    mist_at, spray_at, swirl_speed, wave_events, waves_at,
+    membrane_at, mist_at, spray_at, swirl_speed, wave_events, waves_at,
 )
 from .camera import camera_at, shake_noise
 from .utils import look_at, look_quat, new_mat, reset_scene
@@ -65,6 +65,9 @@ def build_scene():
             for node, val in ((v_r, front), (v_a, amp)):
                 node.outputs[0].default_value = val
                 node.outputs[0].keyframe_insert("default_value", frame=f)
+        for key, val in zip(hz['modes'], membrane_at(f)):      # relief de l'horizon
+            key.value = val
+            key.keyframe_insert("value", frame=f)
         inner.location = (0, -PLUME_LEN * 0.45 * max(e, 0.05), 0)
         inner.keyframe_insert("location", frame=f)
         inner.data.energy = (300 + 1500 * min(e, 1.0)) * flash_at(f) * (horizon_open_at(f) > 0)

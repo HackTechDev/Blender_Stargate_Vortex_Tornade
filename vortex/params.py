@@ -17,13 +17,14 @@ HEAD_START = 0.78      # fraction du profil (depuis la base) où commence le fro
 FPS = 24
 
 # Timing (images), calé sur la série : formation de l'horizon depuis le bord (~0,4 s),
-# flash, jaillissement (~0,6 s), maintien, retrait en s'évasant en cône (~1,25 s)
+# flash, une seule impulsion de ~3 s : jaillissement (~0,8 s), bref maintien, retrait en
+# s'évasant en cône (~1,25 s) ; puis l'horizon ondule et se stabilise (~2 s)
 T_FORM = 2                                  # l'horizon commence à se former depuis le bord
 T_OPEN = 12                                 # flash + début du jaillissement
-EMERGE_SECONDS = 2.0                        # durée du jaillissement (sortie de l'anneau)
+EMERGE_SECONDS = 0.8                       # durée du jaillissement (sortie de l'anneau)
 T_PEAK = T_OPEN + round(EMERGE_SECONDS * FPS)  # extension maximale (léger dépassement)
 T_SETTLE = T_PEAK + 8                       # se stabilise à 1.0
-HOLD_SECONDS = 10.0                         # durée du maintien en position déployée
+HOLD_SECONDS = 0.5                          # durée du maintien en position déployée
 T_HOLD = T_SETTLE + round(HOLD_SECONDS * FPS)  # fin du maintien
 T_GONE = T_HOLD + 30                        # totalement rentré
 PLUME_WIDTH = 1.0                           # largeur du vortex déployé (fraction du profil)
@@ -31,30 +32,36 @@ SWIRL_TWIST = -0.28                         # torsion (rad/m) ; < 0 : les spires
 CONE_BASE = 0.9                             # retrait : rayon du cône au ras de la Porte (fraction de l'anneau)
 CONE_SHAPE = 0.6                            # retrait : < 1 dôme arrondi, 1 cône droit, > 1 pointe effilée
 BEAT_SECONDS = 1.5                          # durée minimale d'un battement (allongée pour remplir le maintien)
-BEAT_SWELL = 0.13                           # gonflement du rayon à chaque battement (0 = aucun)
-BEAT_GLOW = 0.9                             # surcroît de lumière à chaque battement
+BEAT_SWELL = 0.0                          # gonflement du rayon à chaque battement (0 = aucun)
+BEAT_GLOW = 0.0                             # surcroît de lumière à chaque battement (0 = aucun)
 BEAT_DELAY = 0.25                           # retard de l'onde à la pointe (fraction de battement)
 BEAT_COUNT = max(1, int((T_HOLD - T_SETTLE) / (BEAT_SECONDS * FPS) + 1e-6))   # nombre entier de battements
 BEAT_FRAMES = (T_HOLD - T_SETTLE) / BEAT_COUNT   # durée réelle : le dernier finit à l'aspiration
-CAM_ORBIT = 35.0                            # orbite pendant le maintien (degrés, vers la face du vortex)
-CAM_RECOIL = 1.6                            # recul sous le souffle du jaillissement (m)
-CAM_SHAKE = 1.0                             # force des secousses (0 = aucune)
-CAM_BEAT = 0.03                             # à-coup de zoom à chaque battement (0 = aucun)
-CAM_PULL = 1.0                              # attraction vers la Porte à l'aspiration (0 = aucune)
-CAM_END_DIST = 14.0                         # distance finale à la Porte (m)
+# caméra : plan fixe tant que CAM_ORBIT, CAM_RECOIL, CAM_SHAKE, CAM_BEAT et CAM_PULL sont à 0
+CAM_ANGLE = 42.6                            # angle de départ autour du vortex (degrés ; 0 = profil, 90 = face)
+CAM_DIST = 18.0                             # distance de la caméra au milieu du vortex (m)
+CAM_ORBIT = 0.0                             # orbite du maintien à la fin de l'aspiration (degrés, vers la face ; 0 = aucune)
+CAM_RECOIL = 0.0                            # recul sous le souffle du jaillissement (m ; 0 = aucun)
+CAM_SHAKE = 0.0                            # force des secousses (0 = aucune)
+CAM_BEAT = 0.0                            # à-coup de zoom à chaque battement (0 = aucun)
+CAM_PULL = 0.0                              # attraction vers la Porte à l'aspiration (0 = aucune)
+CAM_END_DIST = 14.0                         # distance finale à la Porte (m), si CAM_PULL = 1
 BLOOM_STRENGTH = 0.6                        # intensité de la lueur (0 = aucune)
 BLOOM_THRESHOLD = 1.5                       # luminosité à partir de laquelle une zone rayonne
 BLOOM_SIZE = 0.65                           # étendue de la lueur (0 à 1)
-BEAT_RIPPLE = 1.0                           # onde sur l'horizon à chaque battement (0 = aucune)
-BEAT_SPRAY = 0.3                            # bouffée d'embruns à chaque battement (0 = aucune)
+BEAT_RIPPLE = 0.0                          # onde sur l'horizon à chaque battement (0 = aucune)
+BEAT_SPRAY = 0.0                           # bouffée d'embruns à chaque battement (0 = aucune)
 CALM_RIPPLE = 1.0                           # ondulation de l'horizon redevenu calme (0 = aucune)
-SLAM_RIPPLE = 2.0                           # onde quand le vortex rentre dans l'horizon (0 = aucune)
-WAVE_SPEED = 5.0                            # vitesse des ondes sur l'horizon (m/s)
+SLAM_RIPPLE = 2.0                           # ondes quand le vortex rentre dans l'horizon : force de la première (0 = aucune)
+CALM_SECONDS = 2.0                          # durée de stabilisation de l'horizon après le retour du vortex
+GATE_PUSH = 2.5                            # recul de l'horizon vers l'arrière au retour du vortex (m, au centre ; 0 = aucun)
+GATE_REBOUND = 1.0                          # unique retour vers l'avant qui suit le recul (m, au centre ; 0 = aucun)
+WAVE_SPEED = 5.0                           # vitesse des ondes sur l'horizon (m/s)
 ARC_RATE = 1.0                              # quantité de crépitements électriques (0 = aucun)
 ARC_WIDTH = 0.009                           # rayon du cœur des arcs (m)
 SEED = 0                                    # graine de tout l'aléatoire : change d'entier pour une autre prise
 FRAME_START = 1
-FRAME_END = T_GONE + round(1.5 * FPS)       # 1,5 s : la brume se dissipe devant l'horizon
+FRAME_END = T_GONE + round((CALM_SECONDS + 1.0) * FPS)   # l'horizon se stabilise, puis 1 s de calme
 
 # « poum-poum » : (instant, largeur, force) de chaque coup, en fraction de battement
 BEAT_THUMPS = ((0.20, 0.09, 1.0), (0.46, 0.09, 0.6))

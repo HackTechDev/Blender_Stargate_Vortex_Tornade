@@ -1,8 +1,8 @@
 """Mouvement de la caméra : orbite, recul, secousses, attraction vers la Porte."""
 import math
 from .params import (
-    CAM_BEAT, CAM_END_DIST, CAM_ORBIT, CAM_PULL, CAM_RECOIL, CAM_SHAKE, FPS, SEED, T_GONE,
-    T_HOLD, T_OPEN, T_PEAK, T_SETTLE,
+    CAM_ANGLE, CAM_BEAT, CAM_DIST, CAM_END_DIST, CAM_ORBIT, CAM_PULL, CAM_RECOIL, CAM_SHAKE, FPS,
+    SEED, T_GONE, T_HOLD, T_OPEN, T_PEAK, T_SETTLE,
 )
 from .timing import beat_at, smoothstep
 
@@ -11,8 +11,9 @@ def camera_at(f):
     """(position, point visé, focale, secousse en degrés) de la caméra à l'image f."""
     # orbite autour du milieu de la tornade, du trois quarts vers la face
     cx, cy, cz = 0.0, -6.2, -0.3
-    az = math.radians(-7.6 - CAM_ORBIT * smoothstep((f - T_SETTLE) / (T_HOLD - T_SETTLE)))
-    dist = 21.2
+    # (étalée jusqu'à la fin de l'aspiration : le maintien seul est trop court)
+    az = math.radians(-CAM_ANGLE - CAM_ORBIT * smoothstep((f - T_SETTLE) / (T_GONE - T_SETTLE)))
+    dist = CAM_DIST
     if f > T_OPEN:
         # repoussée par le souffle, puis revient doucement au début du maintien
         dist += CAM_RECOIL * (1 - math.exp(-(f - T_OPEN) / (0.45 * FPS))) \
