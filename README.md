@@ -105,7 +105,7 @@ grésillements suivent un à un les arcs électriques de la scène.
 | Arcs électriques | claquement et grésillement pour chaque arc |
 | Aspiration | souffle aspiré qui accélère, puis « gloup » |
 | Retour du vortex | choc, puis grondement qui suit le creux de l'horizon |
-| Horizon calme | léger scintillement d'eau qui s'éteint |
+| Horizon calme, Porte ouverte | bourdonnement grave de la Porte, qui ondule lentement, et léger scintillement d'eau |
 
 Pour écouter le son seul, sans rendu (quelques secondes) :
 
@@ -192,6 +192,7 @@ Les principaux paramètres sont dans `vortex/params.py`.
 | `BEAT_GLOW` | 0.9 | surcroît de lumière à chaque battement (0 = aucun) |
 | `ARC_RATE` | 1.0 | quantité d'arcs électriques (0 = aucun) |
 | `ARC_WIDTH` | 0.009 | épaisseur des arcs (m) |
+| `GATE_HUM` | 1.0 | volume du bourdonnement de la Porte ouverte, à la fin (0 = aucun) |
 | `SEED` | 0 | graine de tout l'aléatoire : un autre entier donne une autre prise |
 | `CAM_ANGLE` | 42.6 | angle de départ de la caméra (degrés ; 0 = profil, 90 = face) |
 | `CAM_DIST` | 18.0 | distance de la caméra au milieu du vortex (m) |

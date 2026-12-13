@@ -60,6 +60,7 @@ GATE_REBOUND = 1.0                          # unique retour vers l'avant qui sui
 WAVE_SPEED = 5.0                           # vitesse des ondes sur l'horizon (m/s)
 ARC_RATE = 1.0                              # quantité de crépitements électriques (0 = aucun)
 ARC_WIDTH = 0.009                           # rayon du cœur des arcs (m)
+GATE_HUM = 1.0                              # bourdonnement de la Porte ouverte, à la fin (volume ; 0 = aucun)
 SEED = 0                                    # graine de tout l'aléatoire : change d'entier pour une autre prise
 FRAME_START = 1
 OPEN_SECONDS = 12.0                         # horizon ouvert et calme à la fin, après sa stabilisation

@@ -216,6 +216,17 @@ calm = env(T.calm_at) * np.clip((t[-1] - t) / 0.8, 0, 1)
 tremolo = 0.6 + 0.4 * np.sin(2 * np.pi * 0.7 * t)
 stereo(norm(band(noise(), 1200, 5000)) * calm * tremolo, norm(band(noise(), 1200, 5000)) * calm * tremolo, 0.025)
 
+# --- Porte ouverte : bourdonnement grave qui s'installe quand l'horizon se calme ---
+if P.GATE_HUM > 0:
+    hum = np.zeros(N)
+    for hz, k in ((55.0, 1.0), (110.0, 0.5), (165.0, 0.22), (220.0, 0.12), (330.0, 0.05)):
+        # seconde voix plus faible et à peine désaccordée (désaccord propre à chaque harmonique) :
+        # le son ondule doucement, sans jamais s'annuler
+        hum += k * (np.sin(2 * np.pi * hz * t) + 0.45 * np.sin(2 * np.pi * hz * 1.004 * t + 1.3))
+    breath = 0.85 + 0.15 * np.sin(2 * np.pi * 0.18 * t)            # houle très lente du volume
+    air = norm(band(noise(), 80, 400))                              # souffle d'air de la salle
+    mono += P.GATE_HUM * calm * breath * (0.25 * hum / np.abs(hum).max() + 0.025 * air)
+
 # --- mixage : léger grave commun, limiteur doux, -1 dBFS -------------------------
 mix = np.stack([mono + left, mono + right], 1)
 mix -= mix.mean(0)
