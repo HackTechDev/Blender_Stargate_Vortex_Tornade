@@ -44,11 +44,12 @@ T_HOLD = T_SETTLE + round(HOLD_SECONDS * FPS)  # fin du maintien
 T_GONE = T_HOLD + 30                        # totalement rentré
 PLUME_WIDTH = 1.0                           # largeur du vortex déployé (fraction du profil)
 SWIRL_TWIST = -0.28                         # torsion (rad/m) ; < 0 : les spires filent vers la pointe
-BEAT_SECONDS = 1.5                          # durée d'un battement de cœur (tornade déployée)
+BEAT_SECONDS = 1.5                          # durée minimale d'un battement (allongée pour remplir le maintien)
 BEAT_SWELL = 0.13                           # gonflement du rayon à chaque battement (0 = aucun)
 BEAT_GLOW = 0.9                             # surcroît de lumière à chaque battement
 BEAT_DELAY = 0.25                           # retard de l'onde à la pointe (fraction de battement)
-BEAT_COUNT = int((T_HOLD - T_SETTLE) / (BEAT_SECONDS * FPS))   # battements pendant le maintien
+BEAT_COUNT = max(1, int((T_HOLD - T_SETTLE) / (BEAT_SECONDS * FPS) + 1e-6))   # nombre entier de battements
+BEAT_FRAMES = (T_HOLD - T_SETTLE) / BEAT_COUNT   # durée réelle : le dernier finit à l'aspiration
 ARC_RATE = 1.0                              # quantité de crépitements électriques (0 = aucun)
 ARC_WIDTH = 0.009                           # rayon du cœur des arcs (m)
 ARC_SEED = 5                                # graine : change la disposition des arcs
@@ -157,7 +158,7 @@ BEAT_THUMPS = ((0.20, 0.09, 1.0), (0.46, 0.09, 0.6))
 
 def beat_phase_at(f):
     """Nombre de battements écoulés depuis que la tornade a atteint sa taille maximale."""
-    return (f - T_SETTLE) / (BEAT_SECONDS * FPS)
+    return (f - T_SETTLE) / BEAT_FRAMES
 
 
 def beat_at(f, u=0.0):
