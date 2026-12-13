@@ -61,6 +61,8 @@ BLOOM_THRESHOLD = 1.5                       # luminosité à partir de laquelle 
 BLOOM_SIZE = 0.65                           # étendue de la lueur (0 à 1)
 BEAT_RIPPLE = 1.0                           # onde sur l'horizon à chaque battement (0 = aucune)
 BEAT_SPRAY = 0.3                            # bouffée d'embruns à chaque battement (0 = aucune)
+CALM_RIPPLE = 1.0                           # ondulation de l'horizon redevenu calme (0 = aucune)
+SLAM_RIPPLE = 2.0                           # onde quand le vortex rentre dans l'horizon (0 = aucune)
 WAVE_SPEED = 5.0                            # vitesse des ondes sur l'horizon (m/s)
 ARC_RATE = 1.0                              # quantité de crépitements électriques (0 = aucun)
 ARC_WIDTH = 0.009                           # rayon du cœur des arcs (m)
@@ -188,7 +190,13 @@ def wave_events():
     for i in range(BEAT_COUNT):
         for c, _, k in BEAT_THUMPS:
             events.append((T_SETTLE + (i + c) * BEAT_FRAMES, BEAT_RIPPLE * k))
+    events.append((T_GONE, SLAM_RIPPLE))        # le vortex rentre : l'horizon encaisse le choc
     return sorted(events)
+
+
+def calm_at(f):
+    """0 = horizon en tourbillon ; 1 = surface d'eau calme (après l'aspiration)."""
+    return smoothstep((f - T_GONE + 6) / (FPS + 6))
 
 
 def waves_at(f, events, slots=2):
@@ -1014,6 +1022,9 @@ def build_horizon():
 
     v_open, v_flash, v_swirl = val('open', 1.0), val('flash', 1.0), val('swirl', 0.0)
     waves = [(val('wave%d_r' % i, 0.0), val('wave%d_a' % i, 0.0)) for i in range(2)]
+    v_calm = val('calm', 0.0)
+    v_time = val('time', 0.0)
+    v_time.outputs[0].driver_add('default_value').driver.expression = 'frame/24'
 
     coord = n.new('ShaderNodeTexCoord')
     sxyz = n.new('ShaderNodeSeparateXYZ')
@@ -1030,6 +1041,7 @@ def build_horizon():
     # tourbillon : spirale figée (plus serrée au centre) + rotation animée plus rapide au centre
     angle = mth('ADD', mth('MULTIPLY', mth('POWER', inv, 2.0), 5.0),
                 mth('MULTIPLY', v_swirl.outputs[0], mth('SUBTRACT', 1.2, r)))
+    angle = mth('MULTIPLY', angle, mth('SUBTRACT', 1.0, mth('MULTIPLY', v_calm.outputs[0], 0.8)))
     rot = n.new('ShaderNodeVectorRotate')
     rot.rotation_type = 'Z_AXIS'
     l.new(coord.outputs['Object'], rot.inputs['Vector'])
@@ -1058,6 +1070,12 @@ def build_horizon():
         ripple = mth('MULTIPLY', mth('SINE', mth('MULTIPLY', d, 2 * math.pi / 0.55)), env)
         height = mth('ADD', height, ripple)
         crest = mth('ADD', crest, mth('MAXIMUM', ripple, 0.0))
+    # eau calme : vaguelettes concentriques lentes, irrégulières, qui partent du centre
+    calm_ph = mth('SUBTRACT', mth('MULTIPLY', rm, 2 * math.pi / 0.7), mth('MULTIPLY', v_time.outputs[0], 2 * math.pi * 0.6))
+    calm_w = mth('MULTIPLY', mth('SINE', mth('ADD', calm_ph, mth('MULTIPLY', tex.outputs['Fac'], 4.0))),
+                 mth('MULTIPLY', v_calm.outputs[0], 0.35 * CALM_RIPPLE))
+    height = mth('ADD', height, calm_w)
+    crest = mth('ADD', crest, mth('MULTIPLY', mth('MAXIMUM', calm_w, 0.0), 0.6))
     # l'horizon sature au blanc : l'onde doit assombrir ses creux pour se voir
     glow = mth('MULTIPLY', ramp.outputs['Result'],
                mth('MAXIMUM', mth('ADD', 1.0, mth('ADD', mth('MULTIPLY', height, 1.7),
@@ -1084,7 +1102,7 @@ def build_horizon():
     out = n['Material Output']
     l.new(mix.outputs[0], out.inputs['Surface'])
     disc.data.materials.append(m)
-    return {'open': v_open, 'flash': v_flash, 'swirl': v_swirl, 'waves': waves}
+    return {'open': v_open, 'flash': v_flash, 'swirl': v_swirl, 'waves': waves, 'calm': v_calm}
 
 
 def plume_material():
@@ -1362,6 +1380,8 @@ def build_scene():
                           (mist_amount, mist_at(f)), (haze_amount, haze_at(f))):
             node.outputs[0].default_value = val
             node.outputs[0].keyframe_insert("default_value", frame=f)
+        hz['calm'].outputs[0].default_value = calm_at(f)
+        hz['calm'].outputs[0].keyframe_insert("default_value", frame=f)
         for (v_r, v_a), (front, amp) in zip(hz['waves'], waves_at(f, events)):
             for node, val in ((v_r, front), (v_a, amp)):
                 node.outputs[0].default_value = val

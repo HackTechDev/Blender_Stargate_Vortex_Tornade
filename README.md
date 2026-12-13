@@ -12,6 +12,7 @@ Geometry Nodes : aucun modèle ni texture externe, aucune simulation à précalc
 - Caméra qui réagit à l'action : secousses, orbite, attraction vers la Porte
 - Lueur (*bloom*) autour du flash, de l'horizon et des arcs
 - Ondes sur l'horizon et bouffées d'embruns à chaque battement
+- Onde de choc quand le vortex rentre, puis horizon calme qui ondule
 
 ## Prérequis
 
@@ -106,6 +107,8 @@ Les principaux paramètres sont en haut de `kawoosh.py`.
 | `BEAT_RIPPLE` | 1.0 | onde sur l'horizon à chaque battement (0 = aucune) |
 | `BEAT_SPRAY` | 0.3 | bouffée d'embruns à chaque battement (0 = aucune) |
 | `WAVE_SPEED` | 5.0 | vitesse des ondes sur l'horizon (m/s) |
+| `SLAM_RIPPLE` | 2.0 | onde quand le vortex rentre dans l'horizon (0 = aucune) |
+| `CALM_RIPPLE` | 1.0 | ondulation de l'horizon redevenu calme (0 = aucune) |
 
 Les battements s'étirent pour remplir exactement `HOLD_SECONDS` : avec 10 s, il y en a 6, de 1,67 s chacun.
 

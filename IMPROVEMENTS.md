@@ -41,7 +41,7 @@ Les plus rentables sont regroupées à la fin.
    d'embruns au même moment.
    Effort moyen, impact moyen.
 
-8. **Ondulations de l'horizon après l'aspiration**
+8. **Ondulations de l'horizon après l'aspiration** — *fait*
    L'horizon redevient une surface d'eau calme qui ondule doucement, comme dans la série.
    Effort moyen, impact fort sur la fin.
 
