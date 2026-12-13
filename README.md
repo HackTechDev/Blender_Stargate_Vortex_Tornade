@@ -11,6 +11,7 @@ Geometry Nodes : aucun modèle ni texture externe, aucune simulation à précalc
 - Aspiration du vortex, qui rentre en cône comme dans la série, puis dissipation de la brume
 - Caméra qui réagit à l'action : secousses, recul, orbite, à-coups de zoom, attraction vers la Porte
 - Lueur (*bloom*) autour du flash, de l'horizon et des arcs
+- Étalonnage « film » : dominante bleue, vignettage, grain
 - Retour du vortex : l'horizon se creuse vers l'arrière de la Porte, revient une fois vers l'avant,
   puis redevient plat ; seules restent les ondes à sa surface
 
@@ -205,6 +206,9 @@ Les principaux paramètres sont dans `vortex/params.py`.
 | `BLOOM_STRENGTH` | 0.6 | intensité de la lueur (0 = aucune) |
 | `BLOOM_THRESHOLD` | 1.5 | luminosité à partir de laquelle une zone rayonne |
 | `BLOOM_SIZE` | 0.65 | étendue du halo (0 à 1) |
+| `GRADE_BLUE` | 1.0 | étalonnage : dominante bleue dans les tons moyens (0 = aucune) |
+| `VIGNETTE` | 0.5 | étalonnage : assombrissement des bords (0 = aucun) |
+| `GRAIN` | 0.05 | étalonnage : grain de pellicule, différent à chaque image (0 = aucun) |
 | `BEAT_RIPPLE` | 1.0 | onde sur l'horizon à chaque battement (0 = aucune) |
 | `BEAT_SPRAY` | 0.3 | bouffée d'embruns à chaque battement (0 = aucune) |
 | `WAVE_SPEED` | 5.0 | vitesse des ondes sur l'horizon (m/s) |

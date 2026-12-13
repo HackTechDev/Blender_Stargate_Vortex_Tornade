@@ -4,7 +4,7 @@ Pistes classées par thème. Pour chacune : **effort** (faible, moyen, élevé) 
 Les idées réalisées décrivent ce qui a été fait, avec le commit correspondant. Les idées restantes
 sont regroupées à la fin.
 
-**Bilan : 14 idées sur 22 réalisées.** Restent les idées 2 à 6 (image et lumière) et 12 à 14 (décor).
+**Bilan : 15 idées sur 22 réalisées.** Restent les idées 2, 3, 4 et 6 (image et lumière) et 12 à 14 (décor).
 
 ## Image et lumière
 
@@ -27,9 +27,10 @@ sont regroupées à la fin.
    Mise au point qui glisse de la Porte vers la pointe pendant l'orbite.
    Effort faible ; demande plus d'échantillons.
 
-5. **Étalonnage**
-   Léger vignettage, grain et dominante bleue dans le compositeur, pour un rendu plus « film ».
-   Effort faible.
+5. **Étalonnage** — *fait*
+   Après la lueur, le compositeur bleuit légèrement les tons moyens (sans relever les noirs),
+   assombrit les bords de l'image et ajoute un grain fin qui change à chaque image.
+   Réglages `GRADE_BLUE`, `VIGNETTE`, `GRAIN`.
 
 6. **Version Cycles soignée**
    `render.sh -e cycles` existe, mais les réglages n'ont été pensés que pour Eevee. La brume et
@@ -130,7 +131,6 @@ sont regroupées à la fin.
 
 | Idée | Effort | Impact |
 |---|---|---|
-| 5. Étalonnage | faible | moyen |
 | 3. Flou de mouvement | faible | moyen |
 | 2. Les arcs éclairent l'écume | moyen | fort |
 | 14. L'horizon éclaire la salle | moyen | fort |

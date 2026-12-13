@@ -50,6 +50,9 @@ CAM_END_DIST = 14.0                         # distance finale à la Porte (m), s
 BLOOM_STRENGTH = 0.6                        # intensité de la lueur (0 = aucune)
 BLOOM_THRESHOLD = 1.5                       # luminosité à partir de laquelle une zone rayonne
 BLOOM_SIZE = 0.65                           # étendue de la lueur (0 à 1)
+GRADE_BLUE = 1.0                            # étalonnage : dominante bleue dans les ombres (0 = aucune)
+VIGNETTE = 0.5                              # étalonnage : assombrissement des bords de l'image (0 = aucun)
+GRAIN = 0.05                                # étalonnage : grain de pellicule, change à chaque image (0 = aucun)
 BEAT_RIPPLE = 1.0                          # onde sur l'horizon à chaque battement (0 = aucune)
 BEAT_SPRAY = 0.3                           # bouffée d'embruns à chaque battement (0 = aucune)
 CALM_RIPPLE = 1.0                           # ondulation de l'horizon redevenu calme (0 = aucune)
