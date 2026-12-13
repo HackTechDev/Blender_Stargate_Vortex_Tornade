@@ -54,6 +54,7 @@ export BLENDER=/chemin/vers/blender
 | `-r` | reconstruire la scène avant le rendu | non |
 | `-n` | ne pas encoder la vidéo | non |
 | `-c` | reprendre un rendu interrompu, avec ses réglages d'origine | non |
+| `-G` | produire aussi un GIF léger (480 px, 12 i/s) | non |
 | `-h` | aide | |
 
 Pendant le rendu, la progression affiche le temps moyen par image, le temps restant et l'heure
@@ -70,6 +71,17 @@ Le dossier de sortie contient `frames/` (images PNG), `kawoosh.mp4`, `render.log
 d'origine (`-c -o DOSSIER` pour en choisir un autre). Les images déjà présentes ne sont jamais
 recalculées ; seule la dernière écrite est refaite, au cas où elle aurait été coupée.
 Les aperçus de `render_mini.sh` vont dans `renders/mini_AAAAMMJJ_HHMMSS`.
+
+### GIF d'aperçu pour ce README
+
+Le GIF pèse environ 0,5 Mo par seconde d'animation : mieux vaut un extrait de quelques secondes.
+
+```bash
+./render_mini.sh -p 25 -G -f 290-374      # derniers battements, aspiration et fin
+mkdir -p docs && cp "$(ls -t renders/*/kawoosh.gif | head -n 1)" docs/kawoosh.gif   # le plus récent
+```
+
+Puis ajouter `![Kawoosh](docs/kawoosh.gif)` sous le titre de ce README.
 
 Pour construire la scène sans rendu :
 

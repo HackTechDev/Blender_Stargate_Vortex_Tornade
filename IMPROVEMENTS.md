@@ -95,7 +95,7 @@ Les plus rentables sont regroupées à la fin.
     `render.sh` affiche déjà le numéro d'image ; il pourrait afficher l'heure de fin estimée.
     Effort faible.
 
-18. **Aperçu GIF pour le README**
+18. **Aperçu GIF pour le README** — *fait*
     Un petit GIF de l'animation en haut du README. `render_mini.sh` pourrait le produire.
     Effort faible.
 

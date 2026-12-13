@@ -10,6 +10,7 @@
 #   -g TYPE       Cycles sur GPU : OPTIX | CUDA | HIP  (défaut : CPU)
 #   -r            reconstruire la scène depuis kawoosh.py avant le rendu
 #   -n            ne pas encoder la vidéo MP4
+#   -G            produire aussi un GIF léger (480 px, 12 i/s), pour le README
 #   -c            reprendre un rendu interrompu, avec ses réglages d'origine :
 #                 le plus récent de renders/, ou celui donné par -o
 #   -h            aide
@@ -20,6 +21,7 @@
 #   ./render.sh -p 40 -s 16 -f 1-44          # aperçu rapide
 #   ./render.sh -r -e cycles -s 128          # rendu final en Cycles
 #   ./render.sh -c                           # reprendre le dernier rendu après une coupure
+#   ./render_mini.sh -p 25 -G                # GIF d'aperçu pour le README
 
 set -euo pipefail
 
@@ -37,10 +39,11 @@ REBUILD=0
 ENCODE=1
 GPU=""
 RESUME=0
+GIF=0
 
-usage() { sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
-while getopts "p:s:e:f:o:g:rnch" opt; do
+while getopts "p:s:e:f:o:g:rncGh" opt; do
   case $opt in
     p) PCT=$OPTARG ;;
     s) SAMPLES=$OPTARG ;;
@@ -51,6 +54,7 @@ while getopts "p:s:e:f:o:g:rnch" opt; do
     r) REBUILD=1 ;;
     n) ENCODE=0 ;;
     c) RESUME=1 ;;
+    G) GIF=1 ;;
     h) usage 0 ;;
     *) usage 1 ;;
   esac
@@ -77,9 +81,9 @@ fi
 [[ -x "$BLENDER" ]] || { echo "Blender introuvable : $BLENDER" >&2; exit 1; }
 [[ "$ENGINE" == eevee || "$ENGINE" == cycles ]] || { echo "Moteur inconnu : $ENGINE (eevee|cycles)" >&2; exit 1; }
 [[ "$PCT" =~ ^[0-9]+$ && "$SAMPLES" =~ ^[0-9]+$ ]] || { echo "-p et -s attendent des entiers" >&2; exit 1; }
-if (( ENCODE )) && ! command -v ffmpeg >/dev/null; then
-  echo "ffmpeg absent : les images seront rendues mais pas encodées en MP4." >&2
-  ENCODE=0
+if (( ENCODE || GIF )) && ! command -v ffmpeg >/dev/null; then
+  echo "ffmpeg absent : les images seront rendues mais ni la vidéo ni le GIF ne seront produits." >&2
+  ENCODE=0; GIF=0
 fi
 
 OUT="${OUT:-$HERE/renders/$(date +%Y%m%d_%H%M%S)}"
@@ -184,11 +188,20 @@ COUNT=$(find "$OUT/frames" -name 'f_*.png' | wc -l)
 echo ">> $COUNT images prêtes, rendu en $(duration "$SECONDS")"
 
 # --- encodage ---------------------------------------------------------------
-if (( ENCODE )); then
+if (( ENCODE || GIF )); then
   FPS=$("$BLENDER" -b "$BLEND" --python-expr "import bpy; print('FPS=%d' % bpy.context.scene.render.fps)" 2>/dev/null \
         | sed -n 's/^FPS=//p')
   FPS=${FPS:-24}
+fi
+if (( ENCODE )); then
   ffmpeg -y -loglevel error -framerate "$FPS" -start_number "$START" -i "$OUT/frames/f_%04d.png" \
     -c:v libx264 -crf 18 -pix_fmt yuv420p -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" "$OUT/kawoosh.mp4"
   echo ">> Vidéo : $OUT/kawoosh.mp4"
+fi
+if (( GIF )); then
+  # palette calculée sur l'animation entière : couleurs fidèles, fichier léger
+  ffmpeg -y -loglevel error -framerate "$FPS" -start_number "$START" -i "$OUT/frames/f_%04d.png" \
+    -filter_complex "fps=12,scale='min(480,iw)':-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
+    "$OUT/kawoosh.gif"
+  echo ">> GIF : $OUT/kawoosh.gif ($(du -h "$OUT/kawoosh.gif" | cut -f1))"
 fi
