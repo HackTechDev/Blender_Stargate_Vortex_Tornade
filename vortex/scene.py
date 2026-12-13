@@ -12,6 +12,7 @@ from .camera import camera_at, shake_noise
 from .utils import look_at, look_quat, new_mat, reset_scene
 from .plume import build_plume_gn, build_plume_mesh
 from .arcs import arc_materials, build_arc_source
+from .arclight import build_arc_lights
 from .gate import build_horizon, build_ring
 from .materials import build_haze, mist_material, plume_material, spray_material
 from .compositor import build_compositor
@@ -128,6 +129,7 @@ def build_scene():
     scn.render.resolution_x, scn.render.resolution_y = 1920, 1080
     scn.view_settings.view_transform = 'AgX'
     scn.view_settings.look = 'AgX - Medium High Contrast' if hasattr(scn.view_settings, 'look') else 'None'
+    build_arc_lights(scn, plume, mod)
     build_compositor(scn)
     # flou de mouvement (Eevee et Cycles) : caméra, écume qui tourne, embruns ; les arcs, dont la
     # forme change à chaque image, ne sont flous que par le mouvement de la caméra

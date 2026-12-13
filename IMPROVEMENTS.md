@@ -4,7 +4,7 @@ Pistes classées par thème. Pour chacune : **effort** (faible, moyen, élevé) 
 Les idées réalisées décrivent ce qui a été fait, avec le commit correspondant. Les idées restantes
 sont regroupées à la fin.
 
-**Bilan : 16 idées sur 22 réalisées.** Restent les idées 2, 4 et 6 (image et lumière) et 12 à 14 (décor).
+**Bilan : 17 idées sur 22 réalisées.** Restent les idées 4 et 6 (image et lumière) et 12 à 14 (décor).
 
 ## Image et lumière
 
@@ -12,10 +12,11 @@ sont regroupées à la fin.
    Nœud *Glare* en mode *Bloom* dans le compositeur : le flash, l'horizon et les arcs rayonnent,
    l'écume garde son modelé. Réglages `BLOOM_STRENGTH`, `BLOOM_THRESHOLD`, `BLOOM_SIZE`.
 
-2. **Les arcs éclairent l'écume**
-   Aujourd'hui, les arcs brillent sans éclairer ce qui les entoure. Une lumière ponctuelle qui
-   suit les arcs les plus gros et clignote avec eux ferait réagir la tornade à chaque décharge.
-   Effort moyen, impact fort.
+2. **Les arcs éclairent l'écume** — *fait*
+   Deux lampes ponctuelles se posent, à chaque image, sur les deux plus grands arcs, juste
+   au-dessus de l'écume. Leur puissance suit la taille de l'arc et scintille. Leur position est
+   calculée à la construction, sur une copie des nœuds réduite aux arcs (quelques secondes).
+   Réglage `ARC_LIGHT`.
 
 3. **Flou de mouvement** — *fait*
    Obturation d'une demi-image, centrée : la caméra, l'écume qui tourne et les embruns sont
@@ -130,7 +131,6 @@ sont regroupées à la fin.
 
 | Idée | Effort | Impact |
 |---|---|---|
-| 2. Les arcs éclairent l'écume | moyen | fort |
 | 14. L'horizon éclaire la salle | moyen | fort |
 | 13. Une salle autour | moyen à élevé | fort |
 | 12. Vraie Porte des étoiles | élevé | très fort |

@@ -17,7 +17,7 @@ def build_arc_source():
     que les arcs actifs et les déforme comme la surface du vortex."""
     rng = random.Random(5 + 7919 * SEED)
     verts, edges = [], []
-    names = ('arc_on', 'arc_off', 'arc_lift', 'arc_w', 'arc_fix')
+    names = ('arc_on', 'arc_off', 'arc_lift', 'arc_w', 'arc_fix', 'arc_id')
     data = {k: [] for k in names}
     normals = []
 
@@ -57,6 +57,8 @@ def build_arc_source():
             return (r * math.cos(a), r * math.sin(a), 0.1), (0.0, 0.0, 1.0)
         return f
 
+    arc_count = [0]
+
     def add_line(pts, surf, on, off, w0, w1, lift, fix, whip=False):
         n = len(pts) - 1
         for i, p in enumerate(pts):
@@ -68,10 +70,11 @@ def build_arc_source():
             normals.extend(no)
             rise = t ** 1.5 if whip else math.sin(math.pi * t)   # fouet : le bout est projeté
             for k, v in zip(names, (on, off, 0.07 + lift * rise,
-                                    w0 + (w1 - w0) * t, fix)):
+                                    w0 + (w1 - w0) * t, fix, arc_count[0])):
                 data[k].append(v)
 
     def add_arc(surf, length, heading, on, lift, fix, whip=False):
+        arc_count[0] += 1                   # numéro de l'arc, partagé par ses ramifications
         off = on + rng.choice((2, 2, 3, 4))
         end = (length * math.cos(heading), length * math.sin(heading))
         main = zigzag((0.0, 0.0), end, 0.16)

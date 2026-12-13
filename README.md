@@ -7,7 +7,7 @@ Geometry Nodes : aucun modèle ni texture externe, aucune simulation à précalc
 - Horizon qui se forme depuis le bord de l'anneau, puis flash
 - Tornade d'écume avec embruns et brume
 - Une seule impulsion d'environ 3 s ; en option, pulsation de la tornade déployée, comme un cœur qui bat
-- Crépitements électriques sur le vortex et l'anneau
+- Crépitements électriques sur le vortex et l'anneau, qui éclairent l'écume autour d'eux
 - Aspiration du vortex, qui rentre en cône comme dans la série, puis dissipation de la brume
 - Caméra qui réagit à l'action : secousses, recul, orbite, à-coups de zoom, attraction vers la Porte
 - Lueur (*bloom*) autour du flash, de l'horizon et des arcs
@@ -193,6 +193,7 @@ Les principaux paramètres sont dans `vortex/params.py`.
 | `BEAT_SWELL` | 0.13 | gonflement à chaque battement (0 = aucun) |
 | `BEAT_GLOW` | 0.9 | surcroît de lumière à chaque battement (0 = aucun) |
 | `ARC_RATE` | 1.0 | quantité d'arcs électriques (0 = aucun) |
+| `ARC_LIGHT` | 100.0 | puissance (W) de la lumière d'un grand arc sur l'écume (0 = aucune) |
 | `ARC_WIDTH` | 0.009 | épaisseur des arcs (m) |
 | `GATE_HUM` | 1.0 | volume du bourdonnement de la Porte ouverte, à la fin (0 = aucun) |
 | `SEED` | 0 | graine de tout l'aléatoire : un autre entier donne une autre prise |
@@ -237,6 +238,7 @@ Pour le plan fixe de trois quarts de la version courte : `CAM_ANGLE` 42.6, `CAM_
 | `vortex/timing.py` | courbes d'animation (valeur de chaque effet à chaque image) |
 | `vortex/plume.py` | la tornade : maillage et Geometry Nodes |
 | `vortex/arcs.py` | crépitements électriques |
+| `vortex/arclight.py` | lampes qui suivent les plus grands arcs |
 | `vortex/gate.py` | l'anneau et l'horizon |
 | `vortex/materials.py` | matériaux de l'écume, des embruns et de la brume |
 | `vortex/camera.py` | mouvement de la caméra |

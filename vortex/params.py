@@ -63,6 +63,7 @@ GATE_PUSH = 2.5                            # recul de l'horizon vers l'arrière 
 GATE_REBOUND = 1.0                          # unique retour vers l'avant qui suit le recul (m, au centre ; 0 = aucun)
 WAVE_SPEED = 5.0                           # vitesse des ondes sur l'horizon (m/s)
 ARC_RATE = 1.0                              # quantité de crépitements électriques (0 = aucun)
+ARC_LIGHT = 100.0                           # puissance (W) de la lampe posée sur un grand arc, qui éclaire l'écume (0 = aucune)
 ARC_WIDTH = 0.009                           # rayon du cœur des arcs (m)
 GATE_HUM = 1.0                              # bourdonnement de la Porte ouverte, à la fin (volume ; 0 = aucun)
 SEED = 0                                    # graine de tout l'aléatoire : change d'entier pour une autre prise
