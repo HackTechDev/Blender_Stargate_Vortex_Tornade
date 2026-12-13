@@ -10,11 +10,16 @@
 #   -g TYPE       Cycles sur GPU : OPTIX | CUDA | HIP  (défaut : CPU)
 #   -r            reconstruire la scène depuis kawoosh.py avant le rendu
 #   -n            ne pas encoder la vidéo MP4
+#   -c            reprendre un rendu interrompu, avec ses réglages d'origine :
+#                 le plus récent de renders/, ou celui donné par -o
 #   -h            aide
+#
+# Les images déjà présentes dans le dossier de sortie ne sont jamais recalculées.
 #
 # Exemples :
 #   ./render.sh -p 40 -s 16 -f 1-44          # aperçu rapide
 #   ./render.sh -r -e cycles -s 128          # rendu final en Cycles
+#   ./render.sh -c                           # reprendre le dernier rendu après une coupure
 
 set -euo pipefail
 
@@ -31,10 +36,11 @@ OUT=""
 REBUILD=0
 ENCODE=1
 GPU=""
+RESUME=0
 
-usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
-while getopts "p:s:e:f:o:g:rnh" opt; do
+while getopts "p:s:e:f:o:g:rnch" opt; do
   case $opt in
     p) PCT=$OPTARG ;;
     s) SAMPLES=$OPTARG ;;
@@ -44,10 +50,28 @@ while getopts "p:s:e:f:o:g:rnh" opt; do
     g) GPU=${OPTARG^^} ;;
     r) REBUILD=1 ;;
     n) ENCODE=0 ;;
+    c) RESUME=1 ;;
     h) usage 0 ;;
     *) usage 1 ;;
   esac
 done
+
+# --- reprise : dossier et réglages du rendu interrompu ----------------------
+if (( RESUME )); then
+  (( REBUILD )) && { echo "-c et -r sont incompatibles : la scène changerait en cours de rendu" >&2; exit 1; }
+  if [[ -z "$OUT" ]]; then
+    for d in $(ls -td "$HERE"/renders/*/ 2>/dev/null); do
+      [[ -f "$d/reglages.env" ]] && { OUT=${d%/}; break; }
+    done
+  fi
+  [[ -n "$OUT" && -f "$OUT/reglages.env" ]] || { echo "Aucun rendu à reprendre (reglages.env introuvable)" >&2; exit 1; }
+  # shellcheck source=/dev/null
+  source "$OUT/reglages.env"
+  # la dernière image écrite a pu être coupée en plein enregistrement : on la refait
+  LAST=$(ls -t "$OUT"/frames/f_*.png 2>/dev/null | head -n 1 || true)
+  [[ -n "$LAST" ]] && rm -f "$LAST"
+  echo ">> Reprise de $OUT"
+fi
 
 # --- vérifications ---------------------------------------------------------
 [[ -x "$BLENDER" ]] || { echo "Blender introuvable : $BLENDER" >&2; exit 1; }
@@ -78,10 +102,17 @@ fi
 [[ "$FRAMES" =~ ^([0-9]+)-([0-9]+)$ ]] || { echo "Plage invalide : '$FRAMES' (ex. 1-72)" >&2; exit 1; }
 START=${BASH_REMATCH[1]}; END=${BASH_REMATCH[2]}
 (( START <= END )) || { echo "Plage invalide : $FRAMES" >&2; exit 1; }
+# réglages du rendu, pour pouvoir le reprendre avec -c
+printf 'PCT=%s\nSAMPLES=%s\nENGINE=%s\nFRAMES=%s\nGPU=%s\n' "$PCT" "$SAMPLES" "$ENGINE" "$FRAMES" "$GPU" >"$OUT/reglages.env"
 
 # --- rendu ------------------------------------------------------------------
 TOTAL=$(( END - START + 1 ))
+DONE=0
+for (( f = START; f <= END; f++ )); do
+  [[ -f "$OUT/frames/$(printf 'f_%04d.png' "$f")" ]] && DONE=$(( DONE + 1 ))
+done
 echo ">> Rendu $ENGINE, $PCT %, $SAMPLES échantillons, images $START-$END ($TOTAL)"
+(( DONE )) && echo ">> $DONE images déjà rendues, conservées"
 echo ">> Sortie : $OUT"
 
 SETUP=$(cat <<EOF
@@ -91,6 +122,8 @@ s.frame_start, s.frame_end = $START, $END
 s.render.resolution_percentage = $PCT
 s.render.image_settings.file_format = 'PNG'
 s.render.filepath = r'$OUT/frames/f_'
+s.render.use_overwrite = False       # ne pas recalculer les images déjà présentes
+s.render.use_placeholder = False
 if '$ENGINE' == 'cycles':
     s.render.engine = 'CYCLES'
     s.cycles.samples = $SAMPLES
@@ -117,7 +150,7 @@ EOF
 
 SECONDS=0
 progress() {
-  local n=0 line
+  local n=$DONE line
   while IFS= read -r line; do
     if [[ "$line" == *"Saved:"* ]]; then
       n=$(( n + 1 ))

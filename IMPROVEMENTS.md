@@ -86,7 +86,7 @@ Les plus rentables sont regroupées à la fin.
 
 ## Rendu et outils
 
-16. **Reprise d'un rendu interrompu**
+16. **Reprise d'un rendu interrompu** — *fait*
     Sur une machine sans carte graphique, un rendu complet est long. Ne pas recalculer les images
     déjà présentes (option *Overwrite* désactivée) permettrait de reprendre après une coupure.
     Effort faible, très utile.

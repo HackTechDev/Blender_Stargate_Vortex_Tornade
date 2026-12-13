@@ -7,8 +7,14 @@
 #   ./render_mini.sh -f 10-40     # seulement ces images
 #   ./render_mini.sh -r           # reconstruire la scène depuis kawoosh.py avant
 #   ./render_mini.sh -p 20        # un peu plus grand (384x216)
+#   ./render_mini.sh -c           # reprendre le dernier rendu interrompu
 
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# reprise : les réglages viennent du rendu interrompu
+for a in "$@"; do
+  [[ "$a" == -c ]] && exec "$HERE/render.sh" "$@"
+done
 
 exec "$HERE/render.sh" -p 10 -s 4 -o "$HERE/renders/mini_$(date +%Y%m%d_%H%M%S)" "$@"

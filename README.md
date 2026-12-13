@@ -53,9 +53,15 @@ export BLENDER=/chemin/vers/blender
 | `-g TYPE` | Cycles sur GPU : `OPTIX`, `CUDA` ou `HIP` | CPU |
 | `-r` | reconstruire la scène avant le rendu | non |
 | `-n` | ne pas encoder la vidéo | non |
+| `-c` | reprendre un rendu interrompu, avec ses réglages d'origine | non |
 | `-h` | aide | |
 
-Le dossier de sortie contient `frames/` (images PNG), `kawoosh.mp4` et `render.log`.
+Le dossier de sortie contient `frames/` (images PNG), `kawoosh.mp4`, `render.log` et
+`reglages.env` (réglages du rendu).
+
+**Reprise après une coupure** : `./render.sh -c` reprend le rendu le plus récent avec ses réglages
+d'origine (`-c -o DOSSIER` pour en choisir un autre). Les images déjà présentes ne sont jamais
+recalculées ; seule la dernière écrite est refaite, au cas où elle aurait été coupée.
 Les aperçus de `render_mini.sh` vont dans `renders/mini_AAAAMMJJ_HHMMSS`.
 
 Pour construire la scène sans rendu :
