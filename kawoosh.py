@@ -6,9 +6,10 @@ Usage :
   blender -b --python kawoosh.py -- --render 6,12,20 --out /chemin/dossier [--cycles] [--pct 50]
 
 Axes : la Porte est dans le plan XZ, centrée à l'origine ; le vortex jaillit vers -Y.
-Le vortex est un maillage de révolution (profil en champignon) déformé par Geometry Nodes :
+Le vortex est un maillage de révolution (entonnoir de tornade à front émoussé) déformé par Geometry Nodes :
   - "Extend" (animé) étire le vortex le long de son axe (0 = rentré, 1 = déployé),
-  - un bruit 4D animé dans le temps fait « bouillonner » la surface.
+  - des lobes emboîtés (Voronoï 4D sur plusieurs échelles) animés dans le temps font
+    « bouillonner » la surface comme une écume en chou-fleur.
 """
 import bpy
 import math
@@ -19,9 +20,15 @@ import sys
 R_INNER = 3.0          # rayon intérieur de l'anneau (m)
 RING_MAJOR = 3.45
 RING_MINOR = 0.45
-PLUME_LEN = 11.0       # longueur du vortex déployé
-PLUME_BASE_R = 2.85    # rayon à la base (juste sous R_INNER)
-HEAD_START = 0.5       # fraction du profil (depuis la base) où commence la tête rigide
+PLUME_LEN = 9.5        # longueur du vortex déployé
+PLUME_BASE_R = 2.0     # rayon du profil à la base (encore resserré par GATE_PINCH)
+PLUME_TIP_R = 3.15     # rayon du profil au plus large, près de la pointe
+GATE_PINCH = 0.5       # resserrement au ras de la Porte : rayon réel de la base = 2.0 x 0.5
+GATE_PINCH_LEN = 7.5   # distance (m) à laquelle la tornade atteint sa pleine largeur
+SWIRL_BANDS = 3        # nombre de bandes en hélice (entier)
+SWIRL_PITCH = 0.65     # enroulement des bandes (rad/m), en plus de SWIRL_TWIST
+SWAY = 0.35            # ondulation de l'axe de la tornade (m)
+HEAD_START = 0.78      # fraction du profil (depuis la base) où commence le front rigide
 FPS = 24
 
 # Timing (images), calé sur la série : formation de l'horizon depuis le bord (~0,4 s),
@@ -34,8 +41,8 @@ T_SETTLE = T_PEAK + 8                       # se stabilise à 1.0
 HOLD_SECONDS = 3.0                          # durée du maintien en position déployée
 T_HOLD = T_SETTLE + round(HOLD_SECONDS * FPS)  # fin du maintien
 T_GONE = T_HOLD + 30                        # totalement rentré
-PLUME_WIDTH = 0.82                          # largeur du vortex déployé (fraction du profil)
-SWIRL_TWIST = 0.22                          # torsion du tourbillon (radians par mètre)
+PLUME_WIDTH = 1.0                           # largeur du vortex déployé (fraction du profil)
+SWIRL_TWIST = -0.28                         # torsion (rad/m) ; < 0 : les spires filent vers la pointe
 FRAME_START = 1
 FRAME_END = T_GONE + round(1.5 * FPS)       # 1,5 s : la brume se dissipe devant l'horizon
 
@@ -64,7 +71,7 @@ def extend_at(f):
 
 
 def collapse_at(f):
-    """0 = colonne étroite ; 1 = base évasée sur tout l'horizon, bout en cône (retrait)."""
+    """0 = pleine largeur ; 1 = tornade amincie (retrait)."""
     if f <= T_HOLD:
         return 0.0
     t = min(1.0, (f - T_HOLD) / (0.6 * (T_GONE - T_HOLD)))
@@ -74,11 +81,11 @@ def collapse_at(f):
 def swirl_speed(f):
     """Vitesse de rotation du tourbillon (rad/s) : modérée, puis s'emballe à l'aspiration."""
     if f <= T_HOLD:
-        return 0.9
+        return 1.6
     t = min(1.0, (f - T_HOLD) / (T_GONE - T_HOLD))
     if f <= T_GONE:
-        return 0.9 + 5.0 * t
-    return max(0.9, 5.9 - 5.0 * (f - T_GONE) / FPS)   # se calme en 1 s
+        return 1.6 + 2.4 * t      # au-delà, les stries sembleraient tourner à l’envers à 24 i/s
+    return max(0.9, 4.0 - 3.1 * (f - T_GONE) / FPS)   # se calme en 1 s
 
 
 def mist_at(f):
@@ -136,16 +143,15 @@ def spray_at(f):
 
 
 def plume_profile(u):
-    """Rayon du vortex en fonction de u = z/L (0 = base, 1 = bout). Forme en champignon."""
-    # corps : léger étranglement au milieu, tête renflée
-    body = PLUME_BASE_R * (1.0
-                           - 0.07 * math.sin(math.pi * min(u / 0.6, 1.0))
-                           + 0.12 * math.exp(-((u - 0.66) / 0.14) ** 2))
-    # fermeture arrondie de la tête (ellipse sur les derniers 34 %)
-    cap_start = 0.66
+    """Rayon du vortex en fonction de u = z/L (0 = base, 1 = front).
+    Entonnoir : étroit à la base, de plus en plus large vers la pointe, front émoussé."""
+    body = PLUME_BASE_R + (PLUME_TIP_R - PLUME_BASE_R) * min(u / 0.85, 1.0)
+    cap_start = 0.8
     if u > cap_start:
+        # fermeture en super-ellipse : front aplati plutôt qu'en dôme
         t = (u - cap_start) / (1.0 - cap_start)
-        body *= math.sqrt(max(0.0, 1.0 - t * t))
+        p = 2.6
+        body *= max(0.0, 1.0 - t ** p) ** (1.0 / p)
     return body
 
 
@@ -176,14 +182,23 @@ def bsdf_in(bsdf, *names):
 
 
 # ---------------------------------------------------------------- géométrie
-def build_plume_mesh(rings=220, segs=144):
+def build_plume_mesh(rings=300, segs=360):
+    # anneaux espacés régulièrement le long du profil (longueur d'arc) : le front plat
+    # est ainsi aussi finement maillé que la colonne
+    n = 4000
+    prof = [(plume_profile(i / n), PLUME_LEN * i / n) for i in range(n + 1)]
+    arc = [0.0]
+    for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
+        arc.append(arc[-1] + math.hypot(r1 - r0, z1 - z0))
     verts, faces = [], []
+    k = 0
     for i in range(rings + 1):
-        u = i / rings
-        # resserrer les anneaux vers la tête pour plus de détail
-        u = 1 - (1 - u) ** 1.3
-        r = plume_profile(u)
-        z = u * PLUME_LEN
+        target = arc[-1] * i / (rings + 1)      # le dernier pas rejoint la pointe
+        while arc[k + 1] < target:
+            k += 1
+        t = (target - arc[k]) / (arc[k + 1] - arc[k])
+        r = prof[k][0] + t * (prof[k + 1][0] - prof[k][0])
+        z = prof[k][1] + t * (prof[k + 1][1] - prof[k][1])
         for j in range(segs):
             a = 2 * math.pi * j / segs
             verts.append((r * math.cos(a), r * math.sin(a), z))
@@ -208,7 +223,7 @@ def build_plume_mesh(rings=220, segs=144):
     return ob
 
 
-def build_plume_gn(material, mist_material):
+def build_plume_gn(material, spray_material, mist_material):
     ng = bpy.data.node_groups.new("KawooshGN", 'GeometryNodeTree')
     itf = ng.interface
     itf.new_socket("Geometry", in_out='INPUT', socket_type='NodeSocketGeometry')
@@ -216,11 +231,11 @@ def build_plume_gn(material, mist_material):
     s_ext = itf.new_socket("Extend", in_out='INPUT', socket_type='NodeSocketFloat')
     s_ext.default_value = 1.0
     s_amp = itf.new_socket("Turbulence", in_out='INPUT', socket_type='NodeSocketFloat')
-    s_amp.default_value = 0.9
+    s_amp.default_value = 1.0
     s_scl = itf.new_socket("Noise Scale", in_out='INPUT', socket_type='NodeSocketFloat')
-    s_scl.default_value = 0.32
+    s_scl.default_value = 0.5
     s_spd = itf.new_socket("Boil Speed", in_out='INPUT', socket_type='NodeSocketFloat')
-    s_spd.default_value = 1.6
+    s_spd.default_value = 0.7
     s_spr = itf.new_socket("Spray", in_out='INPUT', socket_type='NodeSocketFloat')
     s_spr.default_value = 0.6
     s_swa = itf.new_socket("Swirl Angle", in_out='INPUT', socket_type='NodeSocketFloat')
@@ -253,23 +268,104 @@ def build_plume_gn(material, mist_material):
                 L.new(v, n.inputs[k])
         return n.outputs[0]
 
-    w = math_node('MULTIPLY', tim.outputs['Seconds'], gi.outputs['Boil Speed'])
+    # --- déploiement « tête en premier » ---------------------------------
+    # La tête (z > Lh) est translatée d'un bloc : son bout est à L*Extend.
+    # Le corps (z < Lh) s'étire entre la base et l'arrière de la tête,
+    # il ne sort qu'une fois la tête entièrement dehors.
+    Lh = PLUME_LEN * HEAD_START
+    z = sep.outputs['Z']
+    shift = math_node('MULTIPLY', math_node('SUBTRACT', 1.0, gi.outputs['Extend']), PLUME_LEN)
+    head_z = math_node('SUBTRACT', z, shift)
+    body_end = math_node('MAXIMUM', math_node('SUBTRACT', Lh, shift), 0.0)
+    body_z = math_node('MULTIPLY', math_node('DIVIDE', z, Lh), body_end)
+    is_head = math_node('GREATER_THAN', z, Lh)
+    new_z = math_node('ADD', body_z,
+                      math_node('MULTIPLY', is_head, math_node('SUBTRACT', head_z, body_z)))
+    # --- relief : lobes emboîtés ------------------------------------------
+    # Le relief est échantillonné dans un repère attaché au front : la colonne sort et
+    # rentre d'un bloc, sans que ses lobes s'écrasent pendant que le maillage s'étire.
+    flow = N.new('ShaderNodeCombineXYZ')
+    L.new(sep.outputs['X'], flow.inputs['X'])
+    L.new(sep.outputs['Y'], flow.inputs['Y'])
+    L.new(math_node('SUBTRACT', new_z,
+                    math_node('MULTIPLY', gi.outputs['Extend'], PLUME_LEN)), flow.inputs['Z'])
+    cells = math_node('MULTIPLY', tim.outputs['Seconds'], gi.outputs['Boil Speed'])
 
-    def noise(scale_mul, detail, rough):
-        n = N.new('ShaderNodeTexNoise')
-        n.noise_dimensions = '4D'
-        L.new(pos.outputs['Position'], n.inputs['Vector'])
-        L.new(w, n.inputs['W'])
-        L.new(math_node('MULTIPLY', gi.outputs['Noise Scale'], scale_mul), n.inputs['Scale'])
-        n.inputs['Detail'].default_value = detail
-        n.inputs['Roughness'].default_value = rough
-        return math_node('SUBTRACT', n.outputs['Fac'], 0.5)
+    # distorsion du domaine : casse la régularité des cellules
+    warp = N.new('ShaderNodeTexNoise')
+    warp.noise_dimensions = '4D'
+    L.new(flow.outputs[0], warp.inputs['Vector'])
+    L.new(cells, warp.inputs['W'])
+    warp.inputs['Scale'].default_value = 0.7
+    warp.inputs['Detail'].default_value = 3.0
+    wc = N.new('ShaderNodeVectorMath')
+    wc.operation = 'SUBTRACT'
+    L.new(warp.outputs['Color'], wc.inputs[0])
+    wc.inputs[1].default_value = (0.5, 0.5, 0.5)
+    ws = N.new('ShaderNodeVectorMath')
+    ws.operation = 'SCALE'
+    L.new(wc.outputs[0], ws.inputs[0])
+    ws.inputs['Scale'].default_value = 1.0
+    wa = N.new('ShaderNodeVectorMath')
+    wa.operation = 'ADD'
+    L.new(flow.outputs[0], wa.inputs[0])
+    L.new(ws.outputs[0], wa.inputs[1])
 
-    big = noise(1.0, 4.0, 0.55)        # gros bouillons
-    small = noise(4.0, 6.0, 0.6)       # écume fine
-    mid = noise(2.2, 3.0, 0.5)         # bouillons moyens (aspect chou-fleur)
-    disp = math_node('ADD', big, math_node('MULTIPLY', mid, 0.6))
-    disp = math_node('ADD', disp, math_node('MULTIPLY', small, 0.3))
+    def lobes(scale_mul, speed):
+        """Dômes arrondis séparés par des creux nets : 1 au sommet d'un lobe, ~0 au creux."""
+        v = N.new('ShaderNodeTexVoronoi')
+        v.voronoi_dimensions = '4D'
+        scl = math_node('MULTIPLY', gi.outputs['Noise Scale'], scale_mul)
+        L.new(wa.outputs[0], v.inputs['Vector'])
+        L.new(scl, v.inputs['Scale'])
+        # W est multiplié par l'échelle dans le nœud : on compense (vitesse en cellules/s)
+        L.new(math_node('DIVIDE', math_node('MULTIPLY', cells, speed), scl), v.inputs['W'])
+        d = v.outputs['Distance']
+        return math_node('MAXIMUM', math_node('SUBTRACT', 1.0, math_node('MULTIPLY', d, d)), 0.0)
+
+    l1, l2, l3, l4 = lobes(1.0, 0.8), lobes(2.3, 1.0), lobes(5.0, 1.3), lobes(10.5, 1.7)
+    disp = math_node('MULTIPLY', math_node('SUBTRACT', l1, 0.65), 0.35)
+    for lb, k in ((l2, 0.5), (l3, 0.36), (l4, 0.2)):
+        disp = math_node('ADD', disp, math_node('MULTIPLY', math_node('SUBTRACT', lb, 0.65), k))
+    # effilochage fin : évite l'aspect « plâtre » des lobes trop lisses
+    fray = N.new('ShaderNodeTexNoise')
+    fray.noise_dimensions = '4D'
+    L.new(wa.outputs[0], fray.inputs['Vector'])
+    L.new(cells, fray.inputs['W'])
+    fray.inputs['Scale'].default_value = 2.2
+    fray.inputs['Detail'].default_value = 5.0
+    fray.inputs['Roughness'].default_value = 0.7
+    disp = math_node('ADD', disp, math_node('MULTIPLY', math_node('SUBTRACT', fray.outputs['Fac'], 0.5), 0.6))
+    # spires de la tornade : bandes en hélice, à peine déformées pour rester lisibles
+    soft = N.new('ShaderNodeVectorMath')
+    soft.operation = 'SCALE'
+    L.new(ws.outputs[0], soft.inputs[0])
+    soft.inputs['Scale'].default_value = 0.6
+    sadd = N.new('ShaderNodeVectorMath')
+    sadd.operation = 'ADD'
+    L.new(flow.outputs[0], sadd.inputs[0])
+    L.new(soft.outputs[0], sadd.inputs[1])
+    wsep = N.new('ShaderNodeSeparateXYZ')
+    L.new(sadd.outputs[0], wsep.inputs[0])
+    ang = math_node('ARCTAN2', wsep.outputs['Y'], wsep.outputs['X'])
+
+    def spiral(count, pitch):
+        """Bourrelets arrondis à sillons nets, -0.5 à 0.5 ; count entier (raccord à 360°)."""
+        ph = math_node('ADD', math_node('MULTIPLY', ang, float(count)),
+                       math_node('MULTIPLY', wsep.outputs['Z'], pitch * count))
+        ridge = math_node('ABSOLUTE', math_node('SINE', math_node('MULTIPLY', ph, 0.5)))
+        return math_node('SUBTRACT', ridge, 0.5)
+
+    band = spiral(SWIRL_BANDS, SWIRL_PITCH)
+    streak = spiral(SWIRL_BANDS * 4, SWIRL_PITCH * 1.15)
+    disp = math_node('ADD', disp, math_node('ADD', math_node('MULTIPLY', band, 1.0),
+                                            math_node('MULTIPLY', streak, 0.28)))
+    # creux (0) / sommets (1), pour le matériau
+    crest = math_node('ADD', math_node('MULTIPLY', l1, 0.2),
+                      math_node('ADD', math_node('MULTIPLY', l2, 0.35),
+                                math_node('ADD', math_node('MULTIPLY', l3, 0.3), math_node('MULTIPLY', l4, 0.15))))
+    crest = math_node('ADD', crest, math_node('ADD', math_node('MULTIPLY', band, 0.3),
+                                              math_node('MULTIPLY', streak, 0.15)))
 
     # masque : faible à la base (reste dans l'anneau), fort vers la tête
     mr = N.new('ShaderNodeMapRange')
@@ -293,34 +389,20 @@ def build_plume_gn(material, mist_material):
     L.new(nrm.outputs['Normal'], off.inputs[0])
     L.new(disp, off.inputs['Scale'])
 
-    # --- déploiement « tête en premier » ---------------------------------
-    # La tête (z > Lh) est translatée d'un bloc : son bout est à L*Extend.
-    # Le corps (z < Lh) s'étire entre la base et l'arrière de la tête,
-    # il ne sort qu'une fois la tête entièrement dehors.
-    Lh = PLUME_LEN * HEAD_START
-    z = sep.outputs['Z']
-    shift = math_node('MULTIPLY', math_node('SUBTRACT', 1.0, gi.outputs['Extend']), PLUME_LEN)
-    head_z = math_node('SUBTRACT', z, shift)
-    body_end = math_node('MAXIMUM', math_node('SUBTRACT', Lh, shift), 0.0)
-    body_z = math_node('MULTIPLY', math_node('DIVIDE', z, Lh), body_end)
-    is_head = math_node('GREATER_THAN', z, Lh)
-    new_z = math_node('ADD', body_z,
-                      math_node('MULTIPLY', is_head, math_node('SUBTRACT', head_z, body_z)))
-    # ce qui est encore derrière l'horizon est resserré pour rester dans l'anneau
+    # base étroite : le rayon dépend de la distance à la Porte. Le front sort donc fin
+    # (il reste dans l'anneau) et prend du volume en s'éloignant.
     pinch = N.new('ShaderNodeMapRange')
     pinch.clamp = True
+    pinch.interpolation_type = 'SMOOTHSTEP'
     L.new(new_z, pinch.inputs['Value'])
-    pinch.inputs['From Min'].default_value = -1.5
-    pinch.inputs['From Max'].default_value = 0.4
-    pinch.inputs['To Min'].default_value = 0.8
+    pinch.inputs['From Min'].default_value = 0.0
+    pinch.inputs['From Max'].default_value = GATE_PINCH_LEN
+    pinch.inputs['To Min'].default_value = GATE_PINCH
     pinch.inputs['To Max'].default_value = 1.0
-    # largeur : colonne étroite, qui s'évase en cône pendant le retrait (Collapse)
-    #   w = Width·(1-c) + c·(1.08 - 0.65·u),  u = z/L
-    u = math_node('DIVIDE', z, PLUME_LEN)
-    cone = math_node('SUBTRACT', 1.08, math_node('MULTIPLY', u, 0.65))
+    # largeur : s'amincit pendant le retrait (Collapse), w = Width·(1-c) + 0.75·c
     c = gi.outputs['Collapse']
     wf = math_node('ADD', math_node('MULTIPLY', gi.outputs['Width'], math_node('SUBTRACT', 1.0, c)),
-                   math_node('MULTIPLY', c, cone))
+                   math_node('MULTIPLY', c, 0.75))
     radial = math_node('MULTIPLY', pinch.outputs['Result'], wf)
     comb = N.new('ShaderNodeCombineXYZ')
     L.new(math_node('MULTIPLY', sep.outputs['X'], radial), comb.inputs['X'])
@@ -336,6 +418,27 @@ def build_plume_gn(material, mist_material):
         L.new(vec, n.inputs['Vector'])
         L.new(theta, n.inputs['Angle'])
         return n.outputs['Vector']
+
+    # ondulation de l'axe : nulle à la Porte, maximale vers la pointe
+    sway_amp = N.new('ShaderNodeMapRange')
+    sway_amp.interpolation_type = 'SMOOTHSTEP'
+    L.new(new_z, sway_amp.inputs['Value'])
+    sway_amp.inputs['From Min'].default_value = 0.0
+    sway_amp.inputs['From Max'].default_value = PLUME_LEN * 0.7
+    sway_amp.inputs['To Max'].default_value = SWAY
+    sway_ph = math_node('SUBTRACT', math_node('MULTIPLY', new_z, 0.7),
+                        math_node('MULTIPLY', tim.outputs['Seconds'], 2.2))
+    sway = N.new('ShaderNodeCombineXYZ')
+    L.new(math_node('MULTIPLY', math_node('SINE', sway_ph), sway_amp.outputs['Result']), sway.inputs['X'])
+    L.new(math_node('MULTIPLY', math_node('COSINE', sway_ph), sway_amp.outputs['Result']), sway.inputs['Y'])
+
+    def place(vec):
+        """Position finale : rotation du tourbillon puis ondulation de l'axe."""
+        n = N.new('ShaderNodeVectorMath')
+        n.operation = 'ADD'
+        L.new(swirl(vec), n.inputs[0])
+        L.new(sway.outputs[0], n.inputs[1])
+        return n.outputs[0]
 
     add = N.new('ShaderNodeVectorMath')
     add.operation = 'ADD'
@@ -353,11 +456,16 @@ def build_plume_gn(material, mist_material):
     rest.data_type = 'FLOAT_VECTOR'
     rest.inputs['Name'].default_value = 'rest'
     L.new(dele.outputs['Geometry'], rest.inputs['Geometry'])
-    L.new(pos.outputs['Position'], rest.inputs['Value'])
+    L.new(flow.outputs[0], rest.inputs['Value'])
+    cst = N.new('GeometryNodeStoreNamedAttribute')
+    cst.data_type = 'FLOAT'
+    cst.inputs['Name'].default_value = 'crest'
+    L.new(rest.outputs['Geometry'], cst.inputs['Geometry'])
+    L.new(crest, cst.inputs['Value'])
 
     sp = N.new('GeometryNodeSetPosition')
-    L.new(rest.outputs['Geometry'], sp.inputs['Geometry'])
-    L.new(swirl(add.outputs[0]), sp.inputs['Position'])
+    L.new(cst.outputs['Geometry'], sp.inputs['Geometry'])
+    L.new(place(add.outputs[0]), sp.inputs['Position'])
 
     # ------------------------------------------------ gouttelettes & filaments
     # Les points sont répartis sur le maillage d'origine (graine fixe => pas de
@@ -412,7 +520,7 @@ def build_plume_gn(material, mist_material):
         size = math_node('MULTIPLY', size, ext_c)
         offset, scale, direction = build_offset_scale(life, size, rs, mr.outputs['Result'], nrm_a)
         base = vmath('ADD', comb.outputs[0], vmath('SCALE', nrm_a, disp))
-        final = swirl(vmath('ADD', base, vmath('SCALE', direction, offset)))
+        final = place(vmath('ADD', base, vmath('SCALE', direction, offset)))
         direction = swirl(direction)
 
         # garder : une part des points selon « Spray », jamais derrière l'horizon
@@ -437,7 +545,7 @@ def build_plume_gn(material, mist_material):
         ico.inputs['Radius'].default_value = 1.0
         ico.inputs['Subdivisions'].default_value = 2
         smat = N.new('GeometryNodeSetMaterial')
-        smat.inputs['Material'].default_value = material
+        smat.inputs['Material'].default_value = spray_material
         L.new(ico.outputs['Mesh'], smat.inputs['Geometry'])
         smooth = N.new('GeometryNodeSetShadeSmooth')
         L.new(smat.outputs['Geometry'], smooth.inputs['Geometry'])
@@ -468,7 +576,7 @@ def build_plume_gn(material, mist_material):
     def filaments(life, size, rs, head, nrm):
         # gouttes très étirées, enracinées dans la surface, qui poussent puis se résorbent
         grow = math_node('SINE', math_node('MULTIPLY', life, math.pi))
-        s = math_node('MULTIPLY', size, grow)
+        s = math_node('MULTIPLY', math_node('MULTIPLY', size, grow), head)   # fins près de la Porte
         stretch = math_node('ADD', 2.5, math_node('MULTIPLY', rs.outputs['Z'], 5.0))
         stretch = math_node('MULTIPLY', stretch, math_node('ADD', 0.4, head))
         length = math_node('MULTIPLY', s, stretch)
@@ -487,8 +595,8 @@ def build_plume_gn(material, mist_material):
 
     join = N.new('GeometryNodeJoinGeometry')
     L.new(sp.outputs['Geometry'], join.inputs[0])
-    L.new(spray_pass(11, 9.0, 0.9, 0.045, 0.14, droplets), join.inputs[0])
-    L.new(spray_pass(23, 8.0, 1.7, 0.035, 0.07, filaments), join.inputs[0])
+    L.new(spray_pass(11, 18.0, 0.9, 0.010, 0.038, droplets), join.inputs[0])
+    L.new(spray_pass(23, 7.0, 1.7, 0.008, 0.020, filaments), join.inputs[0])
 
     # ------------------------------------------------ brume (volume)
     # Des points répartis sur le maillage d'origine (stables), poussés un peu vers
@@ -496,7 +604,7 @@ def build_plume_gn(material, mist_material):
     mdist = N.new('GeometryNodeDistributePointsOnFaces')
     mdist.distribute_method = 'RANDOM'
     L.new(gi.outputs['Geometry'], mdist.inputs['Mesh'])
-    mdist.inputs['Density'].default_value = 3.0
+    mdist.inputs['Density'].default_value = 14.0
     mdist.inputs['Seed'].default_value = 41
     mst_n = N.new('GeometryNodeStoreNamedAttribute')
     mst_n.data_type = 'FLOAT_VECTOR'
@@ -515,10 +623,10 @@ def build_plume_gn(material, mist_material):
     L.new(named('mi_r'), mrs.inputs[0])
     # dérive lente vers l'extérieur, en cycle
     mlife = math_node('FRACT', math_node('ADD', math_node('MULTIPLY', tim.outputs['Seconds'], 0.45), mrs.outputs['Y']))
-    moff = math_node('ADD', math_node('ADD', 0.1, math_node('MULTIPLY', mrs.outputs['Z'], 0.7)),
-                     math_node('MULTIPLY', mlife, 0.6))
+    moff = math_node('ADD', math_node('ADD', -0.05, math_node('MULTIPLY', mrs.outputs['Z'], 0.2)),
+                     math_node('MULTIPLY', mlife, 0.3))
     mbase = vmath('ADD', comb.outputs[0], vmath('SCALE', mn, disp))
-    mfinal = swirl(vmath('ADD', mbase, vmath('SCALE', mn, moff)))
+    mfinal = place(vmath('ADD', mbase, vmath('SCALE', mn, moff)))
     mfs = N.new('ShaderNodeSeparateXYZ')
     L.new(mfinal, mfs.inputs[0])
     mdel = N.new('GeometryNodeDeleteGeometry')
@@ -537,8 +645,8 @@ def build_plume_gn(material, mist_material):
         p2v.inputs['Resolution Mode'].default_value = 'VOXEL_SIZE'
     p2v.inputs['Voxel Size'].default_value = 0.09
     # rayon : grossit avec l'âge (la brume se diffuse), nul quand le vortex est rentré
-    mrad = math_node('MULTIPLY', math_node('ADD', 0.3, math_node('ADD', math_node('MULTIPLY', mrs.outputs['X'], 0.35),
-                                                                   math_node('MULTIPLY', mlife, 0.3))), ext_c)
+    mrad = math_node('MULTIPLY', math_node('ADD', 0.14, math_node('ADD', math_node('MULTIPLY', mrs.outputs['X'], 0.14),
+                                                                   math_node('MULTIPLY', mlife, 0.14))), ext_c)
     L.new(mrad, p2v.inputs['Radius'])
     mmat = N.new('GeometryNodeSetMaterial')
     mmat.inputs['Material'].default_value = mist_material
@@ -659,68 +767,78 @@ def build_horizon():
 
 
 def plume_material():
+    """Écume dense : diffuse et mate, éclairée de l'intérieur, creux bleus / sommets blancs."""
     m, n, l = new_mat("KawooshMat")
     b = n['Principled BSDF']
-    b.inputs['Roughness'].default_value = 0.32
-    b.inputs['IOR'].default_value = 1.33
-    bsdf_in(b, 'Transmission Weight', 'Transmission').default_value = 0.12
-    bsdf_in(b, 'Coat Weight', 'Coat').default_value = 0.3
-    bsdf_in(b, 'Emission Color', 'Emission').default_value = (0.4, 0.62, 1.0, 1)
+    b.inputs['Roughness'].default_value = 0.85
+    bsdf_in(b, 'Specular IOR Level', 'Specular').default_value = 0.2
+    # diffusion interne : adoucit le modelé comme dans un nuage
+    bsdf_in(b, 'Subsurface Weight', 'Subsurface').default_value = 0.6
+    b.inputs['Subsurface Radius'].default_value = (0.5, 0.75, 1.0)
+    b.inputs['Subsurface Scale'].default_value = 0.25
 
-    rest = n.new('ShaderNodeAttribute')     # position de repos écrite par Geometry Nodes
-    rest.attribute_name = 'rest'
+    def attr(name):                         # attributs écrits par Geometry Nodes
+        nd = n.new('ShaderNodeAttribute')
+        nd.attribute_name = name
+        return nd
+    rest, crest = attr('rest'), attr('crest')
 
-    class _C:                                # même interface que TexCoord.outputs['Object']
-        outputs = {'Object': rest.outputs['Vector']}
-    coord = _C
-    # zones denses / lumineuses
-    nz = n.new('ShaderNodeTexNoise')
-    nz.inputs['Scale'].default_value = 0.9
-    nz.inputs['Detail'].default_value = 5
-    l.new(coord.outputs['Object'], nz.inputs['Vector'])
-    mr = n.new('ShaderNodeMapRange')
-    l.new(nz.outputs['Fac'], mr.inputs['Value'])
-    mr.inputs['From Min'].default_value = 0.4
-    mr.inputs['From Max'].default_value = 0.75
-    mr.inputs['To Min'].default_value = 0.08
-    mr.inputs['To Max'].default_value = 0.65
-    # couleur : volumes gris-bleu denses / zones claires glacées
-    cr = n.new('ShaderNodeValToRGB')
-    l.new(nz.outputs['Fac'], cr.inputs['Fac'])
-    cr.color_ramp.elements[0].position = 0.35
-    cr.color_ramp.elements[0].color = (0.36, 0.48, 0.66, 1)
-    cr.color_ramp.elements[1].position = 0.7
-    cr.color_ramp.elements[1].color = (0.92, 0.96, 1.0, 1)
-    l.new(cr.outputs['Color'], b.inputs['Base Color'])
-    # liseré lumineux sur les bords (fresnel)
-    lw = n.new('ShaderNodeLayerWeight')
-    lw.inputs['Blend'].default_value = 0.35
-    rim = n.new('ShaderNodeMath')
-    rim.operation = 'MULTIPLY'
-    l.new(lw.outputs['Facing'], rim.inputs[0])
-    rim.inputs[1].default_value = 0.6
-    tot = n.new('ShaderNodeMath')
-    tot.operation = 'ADD'
-    l.new(mr.outputs['Result'], tot.inputs[0])
-    l.new(rim.outputs[0], tot.inputs[1])
-    l.new(tot.outputs[0], bsdf_in(b, 'Emission Strength'))
-    # micro-relief : écume / bulles
-    vor = n.new('ShaderNodeTexVoronoi')
-    vor.inputs['Scale'].default_value = 9.0
-    l.new(coord.outputs['Object'], vor.inputs['Vector'])
     fine = n.new('ShaderNodeTexNoise')
-    fine.inputs['Scale'].default_value = 14.0
+    fine.inputs['Scale'].default_value = 5.0
     fine.inputs['Detail'].default_value = 8
-    l.new(coord.outputs['Object'], fine.inputs['Vector'])
-    mix = n.new('ShaderNodeMath')
-    mix.operation = 'ADD'
-    l.new(vor.outputs['Distance'], mix.inputs[0])
-    l.new(fine.outputs['Fac'], mix.inputs[1])
+    fine.inputs['Roughness'].default_value = 0.65
+    l.new(rest.outputs['Vector'], fine.inputs['Vector'])
+
+    # creux / sommets, un peu brouillés par le bruit fin
+    h = n.new('ShaderNodeMath')
+    h.operation = 'MULTIPLY_ADD'
+    l.new(fine.outputs['Fac'], h.inputs[0])
+    h.inputs[1].default_value = 0.35
+    l.new(crest.outputs['Fac'], h.inputs[2])
+    mr = n.new('ShaderNodeMapRange')
+    mr.interpolation_type = 'SMOOTHSTEP'
+    l.new(h.outputs[0], mr.inputs['Value'])
+    mr.inputs['From Min'].default_value = 0.6
+    mr.inputs['From Max'].default_value = 1.05
+
+    def ramp(c0, c1):
+        cr = n.new('ShaderNodeValToRGB')
+        l.new(mr.outputs['Result'], cr.inputs['Fac'])
+        cr.color_ramp.elements[0].color = c0
+        cr.color_ramp.elements[1].color = c1
+        return cr.outputs['Color']
+    l.new(ramp((0.46, 0.58, 0.78, 1), (0.93, 0.96, 1.0, 1)), b.inputs['Base Color'])
+    l.new(ramp((0.07, 0.13, 0.27, 1), (0.22, 0.31, 0.46, 1)), bsdf_in(b, 'Emission Color', 'Emission'))
+    # la matière baigne dans la lumière de l'horizon : lueur qui décroît en s'éloignant
+    # de la Porte (plan Y = 0, vortex vers -Y)
+    geo = n.new('ShaderNodeNewGeometry')
+    sxyz = n.new('ShaderNodeSeparateXYZ')
+    l.new(geo.outputs['Position'], sxyz.inputs[0])
+    glow = n.new('ShaderNodeMapRange')
+    glow.interpolation_type = 'SMOOTHSTEP'
+    l.new(sxyz.outputs['Y'], glow.inputs['Value'])
+    glow.inputs['From Min'].default_value = -5.0
+    glow.inputs['From Max'].default_value = 0.0
+    glow.inputs['To Min'].default_value = 0.8
+    glow.inputs['To Max'].default_value = 2.6
+    l.new(glow.outputs['Result'], bsdf_in(b, 'Emission Strength'))
+
     bump = n.new('ShaderNodeBump')
-    bump.inputs['Strength'].default_value = 0.45
-    bump.inputs['Distance'].default_value = 0.05
-    l.new(mix.outputs[0], bump.inputs['Height'])
+    bump.inputs['Strength'].default_value = 0.5
+    bump.inputs['Distance'].default_value = 0.06
+    l.new(fine.outputs['Fac'], bump.inputs['Height'])
     l.new(bump.outputs['Normal'], b.inputs['Normal'])
+    return m
+
+
+def spray_material():
+    """Embruns : gouttelettes blanches et mates, légèrement lumineuses."""
+    m, n, l = new_mat("SprayMat")
+    b = n['Principled BSDF']
+    b.inputs['Base Color'].default_value = (0.85, 0.93, 1.0, 1)
+    b.inputs['Roughness'].default_value = 0.5
+    bsdf_in(b, 'Emission Color', 'Emission').default_value = (0.4, 0.62, 1.0, 1)
+    bsdf_in(b, 'Emission Strength').default_value = 0.7
     return m
 
 
@@ -819,9 +937,9 @@ def build_scene():
 
     plume = build_plume_mesh()
     pmat = plume_material()
-    mmat, mist_amount = mist_material("MistMat", 1.4, 0.8, grid='density')
+    mmat, mist_amount = mist_material("MistMat", 2.2, 0.8, grid='density')
     haze_amount = build_haze()
-    ng, ids = build_plume_gn(pmat, mmat)
+    ng, ids = build_plume_gn(pmat, spray_material(), mmat)
     mod = plume.modifiers.new("Kawoosh", 'NODES')
     mod.node_group = ng
     plume.data.materials.append(pmat)
