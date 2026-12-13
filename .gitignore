@@ -12,3 +12,6 @@ renders/
 *.mov
 *.png
 !reference/*.png
+
+# Notes de travail locales
+claude_task.md
