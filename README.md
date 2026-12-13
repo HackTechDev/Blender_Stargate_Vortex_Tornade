@@ -57,7 +57,7 @@ export BLENDER=/chemin/vers/blender
 | `-n` | ne pas encoder la vidéo | non |
 | `-c` | reprendre un rendu interrompu, avec ses réglages d'origine | non |
 | `-G` | produire aussi un GIF léger (480 px, 12 i/s) | non |
-| `-S` | vidéo sans bande sonore | avec son |
+| `-S` | ajouter la bande sonore à la vidéo | vidéo muette |
 | `-h` | aide | |
 
 Pendant le rendu, la progression affiche le temps moyen par image, le temps restant et l'heure
@@ -94,7 +94,7 @@ blender -b --python kawoosh.py
 
 ## Bande sonore
 
-La vidéo MP4 inclut une bande sonore **entièrement synthétisée** par `sound.py` : aucun fichier
+Avec l'option `-S`, la vidéo MP4 inclut une bande sonore **entièrement synthétisée** par `sound.py` : aucun fichier
 audio externe, donc aucun problème de droits. Elle suit le minutage de `vortex/timing.py`, et les
 grésillements suivent un à un les arcs électriques de la scène.
 

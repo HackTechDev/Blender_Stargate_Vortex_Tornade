@@ -10,7 +10,7 @@
 #   -g TYPE       Cycles sur GPU : OPTIX | CUDA | HIP  (défaut : CPU)
 #   -r            reconstruire la scène depuis kawoosh.py avant le rendu
 #   -n            ne pas encoder la vidéo MP4
-#   -S            vidéo sans bande sonore
+#   -S            ajouter la bande sonore à la vidéo (par défaut : vidéo muette)
 #   -G            produire aussi un GIF léger (480 px, 12 i/s), pour le README
 #   -c            reprendre un rendu interrompu, avec ses réglages d'origine :
 #                 le plus récent de renders/, ou celui donné par -o
@@ -41,7 +41,7 @@ ENCODE=1
 GPU=""
 RESUME=0
 GIF=0
-SOUND=1
+SOUND=0
 
 usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
@@ -57,7 +57,7 @@ while getopts "p:s:e:f:o:g:rncGSh" opt; do
     n) ENCODE=0 ;;
     c) RESUME=1 ;;
     G) GIF=1 ;;
-    S) SOUND=0 ;;
+    S) SOUND=1 ;;
     h) usage 0 ;;
     *) usage 1 ;;
   esac

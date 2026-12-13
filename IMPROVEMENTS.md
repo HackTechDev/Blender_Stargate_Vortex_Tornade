@@ -85,7 +85,7 @@ sont regroupées à la fin.
     Entièrement synthétisée par `sound.py`, sans fichier audio externe, donc sans problème de
     droits : souffle de formation, « boum » du flash, grondement et clapotis, battements, un
     grésillement par arc, aspiration, choc du retour, puis bourdonnement de la Porte ouverte.
-    `render.sh` l'ajoute au MP4 (option `-S` pour une vidéo muette). Réglage `GATE_HUM`.
+    `render.sh -S` l'ajoute au MP4 (vidéo muette par défaut). Réglage `GATE_HUM`.
     Elle n'a été contrôlée que par spectrogramme et mesures de niveau : reste à l'écouter.
 
 ## Rendu et outils
