@@ -91,7 +91,7 @@ Les plus rentables sont regroupées à la fin.
     déjà présentes (option *Overwrite* désactivée) permettrait de reprendre après une coupure.
     Effort faible, très utile.
 
-17. **Estimation du temps restant**
+17. **Estimation du temps restant** — *fait*
     `render.sh` affiche déjà le numéro d'image ; il pourrait afficher l'heure de fin estimée.
     Effort faible.
 

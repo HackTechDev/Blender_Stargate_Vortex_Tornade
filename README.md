@@ -56,6 +56,13 @@ export BLENDER=/chemin/vers/blender
 | `-c` | reprendre un rendu interrompu, avec ses réglages d'origine | non |
 | `-h` | aide | |
 
+Pendant le rendu, la progression affiche le temps moyen par image, le temps restant et l'heure
+de fin prévue :
+
+```
+   image 120/374  3,2 s/image  reste 13 min 32 s  fin vers 14:32
+```
+
 Le dossier de sortie contient `frames/` (images PNG), `kawoosh.mp4`, `render.log` et
 `reglages.env` (réglages du rendu).
 

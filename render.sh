@@ -149,12 +149,28 @@ EOF
 )
 
 SECONDS=0
+now_ms() { local t=${EPOCHREALTIME/[.,]/}; echo $(( t / 1000 )); }
+duration() {   # secondes -> « 1 h 05 min », « 8 min 12 s » ou « 40 s »
+  local s=$1
+  if (( s >= 3600 )); then printf '%d h %02d min' $(( s / 3600 )) $(( s % 3600 / 60 ))
+  elif (( s >= 60 )); then printf '%d min %02d s' $(( s / 60 )) $(( s % 60 ))
+  else printf '%d s' "$s"; fi
+}
 progress() {
-  local n=$DONE line
+  # temps par image mesuré entre deux enregistrements (le chargement de la scène n'est pas compté)
+  local n=$DONE k=0 line first=0 per left
   while IFS= read -r line; do
     if [[ "$line" == *"Saved:"* ]]; then
-      n=$(( n + 1 ))
-      printf '\r   image %d/%d  (%ds)' "$n" "$TOTAL" "$SECONDS"
+      n=$(( n + 1 )); k=$(( k + 1 ))
+      if (( k == 1 )); then
+        first=$(now_ms)
+        per=$(( SECONDS * 1000 ))
+      else
+        per=$(( ( $(now_ms) - first ) / ( k - 1 ) ))
+      fi
+      left=$(( per * ( TOTAL - n ) / 1000 ))
+      printf '\r\033[K   image %d/%d  %d,%d s/image  reste %s  fin vers %s' "$n" "$TOTAL" \
+        $(( per / 1000 )) $(( per % 1000 / 100 )) "$(duration "$left")" "$(date -d "+$left seconds" +%H:%M)"
     fi
   done
   echo
@@ -165,7 +181,7 @@ fi
 
 COUNT=$(find "$OUT/frames" -name 'f_*.png' | wc -l)
 (( COUNT == TOTAL )) || { echo "Seulement $COUNT/$TOTAL images rendues, voir $LOG" >&2; exit 1; }
-echo ">> $COUNT images rendues en ${SECONDS}s"
+echo ">> $COUNT images prêtes, rendu en $(duration "$SECONDS")"
 
 # --- encodage ---------------------------------------------------------------
 if (( ENCODE )); then
