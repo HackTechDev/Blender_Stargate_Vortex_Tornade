@@ -99,7 +99,7 @@ Les plus rentables sont regroupées à la fin.
     Un petit GIF de l'animation en haut du README. `render_mini.sh` pourrait le produire.
     Effort faible.
 
-19. **Découper `kawoosh.py`**
+19. **Découper `kawoosh.py`** — *fait*
     Le script dépasse 1 400 lignes. Le séparer en modules (timing, tornade, arcs, caméra,
     matériaux) faciliterait les modifications.
     Effort moyen ; aucun changement visible.

@@ -1,7 +1,7 @@
 # Kawoosh : vortex de Porte des étoiles dans Blender
 
 Animation procédurale du « kawoosh », le vortex instable qui jaillit d'une Porte des étoiles à
-son ouverture. Toute la scène est construite par un seul script Python (`kawoosh.py`) avec
+son ouverture. Toute la scène est construite en Python (`kawoosh.py` et le paquet `vortex/`) avec
 Geometry Nodes : aucun modèle ni texture externe, aucune simulation à précalculer.
 
 - Horizon qui se forme depuis le bord de l'anneau, puis flash
@@ -36,7 +36,7 @@ export BLENDER=/chemin/vers/blender
 
 `kawoosh.blend` n'est pas versionné : il est créé automatiquement au premier rendu.
 
-**Après une modification de `kawoosh.py`, ajouter `-r`** pour reconstruire la scène. Cette option
+**Après une modification de `kawoosh.py` ou de `vortex/`, ajouter `-r`** pour reconstruire la scène. Cette option
 écrase `kawoosh.blend`, y compris les changements faits à la main dans Blender.
 
 ## Options de rendu
@@ -104,7 +104,7 @@ blender -b --python kawoosh.py
 
 ## Réglages
 
-Les principaux paramètres sont en haut de `kawoosh.py`.
+Les principaux paramètres sont dans `vortex/params.py`.
 
 | Réglage | Valeur | Effet |
 |---|---|---|
@@ -145,7 +145,17 @@ Pour une caméra fixe, mettre à 0 `CAM_ORBIT`, `CAM_RECOIL`, `CAM_SHAKE`, `CAM_
 
 | Fichier | Rôle |
 |---|---|
-| `kawoosh.py` | construit la scène et l'animation |
+| `kawoosh.py` | point d'entrée : construit la scène et enregistre `kawoosh.blend` |
+| `vortex/params.py` | tous les réglages |
+| `vortex/timing.py` | courbes d'animation (valeur de chaque effet à chaque image) |
+| `vortex/plume.py` | la tornade : maillage et Geometry Nodes |
+| `vortex/arcs.py` | crépitements électriques |
+| `vortex/gate.py` | l'anneau et l'horizon |
+| `vortex/materials.py` | matériaux de l'écume, des embruns et de la brume |
+| `vortex/camera.py` | mouvement de la caméra |
+| `vortex/compositor.py` | lueur (bloom) |
+| `vortex/scene.py` | assemblage de la scène et animation |
+| `vortex/utils.py` | petits utilitaires Blender |
 | `render.sh` | rendu de l'animation et encodage MP4 |
 | `render_mini.sh` | aperçu rapide en toute petite résolution |
 | `LICENSE` | licence MIT |
