@@ -50,6 +50,12 @@ BEAT_GLOW = 0.9                             # surcroît de lumière à chaque ba
 BEAT_DELAY = 0.25                           # retard de l'onde à la pointe (fraction de battement)
 BEAT_COUNT = max(1, int((T_HOLD - T_SETTLE) / (BEAT_SECONDS * FPS) + 1e-6))   # nombre entier de battements
 BEAT_FRAMES = (T_HOLD - T_SETTLE) / BEAT_COUNT   # durée réelle : le dernier finit à l'aspiration
+CAM_ORBIT = 35.0                            # orbite pendant le maintien (degrés, vers la face du vortex)
+CAM_RECOIL = 1.6                            # recul sous le souffle du jaillissement (m)
+CAM_SHAKE = 1.0                             # force des secousses (0 = aucune)
+CAM_BEAT = 0.03                             # à-coup de zoom à chaque battement (0 = aucun)
+CAM_PULL = 1.0                              # attraction vers la Porte à l'aspiration (0 = aucune)
+CAM_END_DIST = 14.0                         # distance finale à la Porte (m)
 ARC_RATE = 1.0                              # quantité de crépitements électriques (0 = aucun)
 ARC_WIDTH = 0.009                           # rayon du cœur des arcs (m)
 ARC_SEED = 5                                # graine : change la disposition des arcs
@@ -185,6 +191,57 @@ def arc_rate_at(f):
     return 0.0, 0.6                 # dernières décharges sur l'horizon
 
 
+def smoothstep(t):
+    t = min(max(t, 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def camera_at(f):
+    """(position, point visé, focale, secousse en degrés) de la caméra à l'image f."""
+    # orbite autour du milieu de la tornade, du trois quarts vers la face
+    cx, cy, cz = 0.0, -6.2, -0.3
+    az = math.radians(-7.6 - CAM_ORBIT * smoothstep((f - T_SETTLE) / (T_HOLD - T_SETTLE)))
+    dist = 21.2
+    if f > T_OPEN:
+        # repoussée par le souffle, puis revient doucement au début du maintien
+        dist += CAM_RECOIL * (1 - math.exp(-(f - T_OPEN) / (0.45 * FPS))) \
+            * (1 - smoothstep((f - T_SETTLE) / (3.0 * FPS)))
+    loc = [cx + dist * math.cos(az), cy + dist * math.sin(az), 0.6]
+    aim = [cx, cy, cz]
+
+    # aspiration : attirée en accélérant vers la Porte, puis arrêt net avec un léger rebond
+    if f > T_HOLD:
+        t = min(1.0, (f - T_HOLD) / (T_GONE - T_HOLD))
+        gate = math.hypot(loc[0], loc[1])
+        end = gate + CAM_PULL * (CAM_END_DIST - gate)
+        d = gate + (end - gate) * t ** 2.2
+        if f > T_GONE:
+            s = (f - T_GONE) / FPS
+            d -= 0.5 * CAM_PULL * math.exp(-s / 0.2) * math.sin(2 * math.pi * 2.0 * s)
+        loc[0] *= d / gate
+        loc[1] *= d / gate
+        k = CAM_PULL * smoothstep(t)
+        aim = [a + (b - a) * k for a, b in zip(aim, (0.0, -0.3, 0.0))]
+
+    # secousses : choc au flash, grondement du jaillissement, montée à l'aspiration, choc à l'arrêt
+    shake = 0.0
+    if f >= T_OPEN - 1:
+        shake += 0.9 * math.exp(-(f - T_OPEN + 1) / (0.3 * FPS))
+        shake += 0.22 * smoothstep((f - T_OPEN) / 6) * (1 - smoothstep((f - T_PEAK + 12) / 20))
+    if T_HOLD < f <= T_GONE:
+        shake += 0.35 * ((f - T_HOLD) / (T_GONE - T_HOLD)) ** 2
+    elif f > T_GONE:
+        shake += 0.7 * math.exp(-(f - T_GONE) / (0.2 * FPS))
+    return loc, aim, 30.0 * (1 + CAM_BEAT * beat_at(f)), CAM_SHAKE * shake
+
+
+def shake_noise(f, axis):
+    """Tremblement pseudo-aléatoire mais reproductible, entre -1 et 1."""
+    t = f / FPS
+    return sum(k * math.sin(2 * math.pi * hz * t + 2.4 * axis * (i + 1) + i)
+               for i, (hz, k) in enumerate(((2.7, 0.35), (4.9, 0.4), (7.3, 0.25))))
+
+
 def plume_profile(u):
     """Rayon du vortex en fonction de u = z/L (0 = base, 1 = front).
     Entonnoir : étroit à la base, de plus en plus large vers la pointe, front émoussé."""
@@ -205,10 +262,13 @@ def reset_scene():
     prefs.keyframe_new_interpolation_type = 'LINEAR'
 
 
-def look_at(obj, target):
+def look_quat(location, target):
     from mathutils import Vector
-    d = Vector(target) - obj.location
-    obj.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+    return (Vector(target) - Vector(location)).to_track_quat('-Z', 'Y')
+
+
+def look_at(obj, target):
+    obj.rotation_euler = look_quat(obj.location, target).to_euler()
 
 
 def new_mat(name):
@@ -1240,7 +1300,7 @@ def build_scene():
     plume.hide_render = False
 
     # sol
-    bpy.ops.mesh.primitive_plane_add(size=60, location=(0, -6, -4.3))
+    bpy.ops.mesh.primitive_plane_add(size=400, location=(0, -6, -4.3))
     floor = bpy.context.active_object
     floor.name = "Floor"
     m, n, l = new_mat("Floor")
@@ -1269,11 +1329,24 @@ def build_scene():
     bg = world.node_tree.nodes['Background']
     bg.inputs['Color'].default_value = (0.008, 0.01, 0.016, 1)
 
-    # caméra : vue latérale 3/4, comme la référence
-    bpy.ops.object.camera_add(location=(21.0, -9.0, 0.6))
+    # caméra : part de la vue latérale 3/4 de la référence, puis réagit à l'action (camera_at)
+    from mathutils import Euler, Quaternion
+    bpy.ops.object.camera_add()
     cam = bpy.context.active_object
-    cam.data.lens = 30
-    look_at(cam, (0, -6.2, -0.3))
+    cam.rotation_mode = 'QUATERNION'
+    prev = Quaternion()
+    for f in range(FRAME_START, FRAME_END + 1):
+        loc, aim, lens, shake = camera_at(f)
+        cam.location = loc
+        a = math.radians(shake)
+        wobble = Euler((a * shake_noise(f, 0), a * shake_noise(f, 1), 0.6 * a * shake_noise(f, 2)))
+        q = look_quat(cam.location, aim) @ wobble.to_quaternion()
+        q.make_compatible(prev)
+        cam.rotation_quaternion = prev = q
+        cam.data.lens = lens
+        cam.keyframe_insert("location", frame=f)
+        cam.keyframe_insert("rotation_quaternion", frame=f)
+        cam.data.keyframe_insert("lens", frame=f)
     scn.camera = cam
 
     scn.render.resolution_x, scn.render.resolution_y = 1920, 1080

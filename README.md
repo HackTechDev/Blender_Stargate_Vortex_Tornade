@@ -9,6 +9,7 @@ Geometry Nodes : aucun modèle ni texture externe, aucune simulation à précalc
 - Pulsation de la tornade déployée, comme un cœur qui bat
 - Crépitements électriques sur le vortex et l'anneau
 - Aspiration du vortex, puis dissipation de la brume
+- Caméra qui réagit à l'action : secousses, orbite, attraction vers la Porte
 
 ## Prérequis
 
@@ -64,14 +65,14 @@ blender -b --python kawoosh.py
 
 374 images à 24 images/s, soit environ 15,6 s avec les réglages par défaut.
 
-| Phase | Images | Durée |
-|---|---|---|
-| Formation de l'horizon | 1 à 12 | 0,5 s |
-| Jaillissement | 12 à 60 | 2 s |
-| Stabilisation | 60 à 68 | 0,3 s |
-| Taille maximale, 6 battements | 68 à 308 | 10 s |
-| Aspiration | 308 à 338 | 1,25 s |
-| Dissipation de la brume | 338 à 374 | 1,5 s |
+| Phase | Images | Durée | Caméra |
+|---|---|---|---|
+| Formation de l'horizon | 1 à 12 | 0,5 s | immobile, secousse au flash |
+| Jaillissement | 12 à 60 | 2 s | recule sous le souffle et vibre |
+| Stabilisation | 60 à 68 | 0,3 s | se calme |
+| Taille maximale, 6 battements | 68 à 308 | 10 s | orbite vers la face, à-coup de zoom à chaque battement |
+| Aspiration | 308 à 338 | 1,25 s | attirée vers la Porte en accélérant |
+| Dissipation de la brume | 338 à 374 | 1,5 s | arrêt net, léger rebond, puis plan fixe |
 
 ## Réglages
 
@@ -91,8 +92,16 @@ Les principaux paramètres sont en haut de `kawoosh.py`.
 | `ARC_RATE` | 1.0 | quantité d'arcs électriques (0 = aucun) |
 | `ARC_WIDTH` | 0.009 | épaisseur des arcs (m) |
 | `ARC_SEED` | 5 | disposition des arcs |
+| `CAM_ORBIT` | 35.0 | orbite à taille maximale (degrés) |
+| `CAM_RECOIL` | 1.6 | recul au jaillissement (m) |
+| `CAM_SHAKE` | 1.0 | force des secousses |
+| `CAM_BEAT` | 0.03 | à-coup de zoom à chaque battement |
+| `CAM_PULL` | 1.0 | attraction vers la Porte à l'aspiration |
+| `CAM_END_DIST` | 14.0 | distance finale à la Porte (m) |
 
 Les battements s'étirent pour remplir exactement `HOLD_SECONDS` : avec 10 s, il y en a 6, de 1,67 s chacun.
+
+Pour une caméra fixe, mettre à 0 `CAM_ORBIT`, `CAM_RECOIL`, `CAM_SHAKE`, `CAM_BEAT` et `CAM_PULL`.
 
 ## Fichiers
 
