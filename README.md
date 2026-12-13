@@ -1,0 +1,104 @@
+# Kawoosh : vortex de Porte des étoiles dans Blender
+
+Animation procédurale du « kawoosh », le vortex instable qui jaillit d'une Porte des étoiles à
+son ouverture. Toute la scène est construite par un seul script Python (`kawoosh.py`) avec
+Geometry Nodes : aucun modèle ni texture externe, aucune simulation à précalculer.
+
+- Horizon qui se forme depuis le bord de l'anneau, puis flash
+- Tornade d'écume avec embruns et brume
+- Pulsation de la tornade déployée, comme un cœur qui bat
+- Crépitements électriques sur le vortex et l'anneau
+- Aspiration du vortex, puis dissipation de la brume
+
+## Prérequis
+
+- Blender 5.2 (développé avec la 5.2.1 LTS)
+- `bash`
+- `ffmpeg`, facultatif : sans lui, les images sont rendues mais pas assemblées en MP4
+
+`render.sh` contient un chemin par défaut vers Blender. Pour en utiliser un autre :
+
+```bash
+export BLENDER=/chemin/vers/blender
+```
+
+## Démarrage rapide
+
+```bash
+./render_mini.sh                    # aperçu en 192×108
+./render_mini.sh -p 25 -f 300-374   # aspiration seule, en 480×270
+./render.sh                         # rendu complet en 1920×1080
+```
+
+`kawoosh.blend` n'est pas versionné : il est créé automatiquement au premier rendu.
+
+**Après une modification de `kawoosh.py`, ajouter `-r`** pour reconstruire la scène. Cette option
+écrase `kawoosh.blend`, y compris les changements faits à la main dans Blender.
+
+## Options de rendu
+
+`render_mini.sh` appelle `render.sh` avec `-p 10 -s 4` ; les mêmes options sont acceptées par les deux.
+
+| Option | Effet | Défaut (`render.sh`) |
+|---|---|---|
+| `-p POURCENT` | résolution, en % de 1920×1080 | 100 |
+| `-s SAMPLES` | échantillons de rendu | 64 |
+| `-e MOTEUR` | `eevee` ou `cycles` | `eevee` |
+| `-f DÉBUT-FIN` | plage d'images | toute l'animation |
+| `-o DOSSIER` | dossier de sortie | `renders/AAAAMMJJ_HHMMSS` |
+| `-g TYPE` | Cycles sur GPU : `OPTIX`, `CUDA` ou `HIP` | CPU |
+| `-r` | reconstruire la scène avant le rendu | non |
+| `-n` | ne pas encoder la vidéo | non |
+| `-h` | aide | |
+
+Le dossier de sortie contient `frames/` (images PNG), `kawoosh.mp4` et `render.log`.
+Les aperçus de `render_mini.sh` vont dans `renders/mini_AAAAMMJJ_HHMMSS`.
+
+Pour construire la scène sans rendu :
+
+```bash
+blender -b --python kawoosh.py
+```
+
+## Déroulé
+
+374 images à 24 images/s, soit environ 15,6 s avec les réglages par défaut.
+
+| Phase | Images | Durée |
+|---|---|---|
+| Formation de l'horizon | 1 à 12 | 0,5 s |
+| Jaillissement | 12 à 60 | 2 s |
+| Stabilisation | 60 à 68 | 0,3 s |
+| Taille maximale, 6 battements | 68 à 308 | 10 s |
+| Aspiration | 308 à 338 | 1,25 s |
+| Dissipation de la brume | 338 à 374 | 1,5 s |
+
+## Réglages
+
+Les principaux paramètres sont en haut de `kawoosh.py`.
+
+| Réglage | Valeur | Effet |
+|---|---|---|
+| `EMERGE_SECONDS` | 2.0 | durée du jaillissement |
+| `HOLD_SECONDS` | 10.0 | durée à taille maximale |
+| `PLUME_LEN` | 9.5 | longueur du vortex (m) |
+| `PLUME_WIDTH` | 1.0 | largeur du vortex |
+| `SWAY` | 0.35 | ondulation de l'axe (m) |
+| `SWIRL_BANDS` | 3 | nombre de spires (entier) |
+| `BEAT_SECONDS` | 1.5 | durée minimale d'un battement |
+| `BEAT_SWELL` | 0.13 | gonflement à chaque battement (0 = aucun) |
+| `BEAT_GLOW` | 0.9 | surcroît de lumière à chaque battement |
+| `ARC_RATE` | 1.0 | quantité d'arcs électriques (0 = aucun) |
+| `ARC_WIDTH` | 0.009 | épaisseur des arcs (m) |
+| `ARC_SEED` | 5 | disposition des arcs |
+
+Les battements s'étirent pour remplir exactement `HOLD_SECONDS` : avec 10 s, il y en a 6, de 1,67 s chacun.
+
+## Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `kawoosh.py` | construit la scène et l'animation |
+| `render.sh` | rendu de l'animation et encodage MP4 |
+| `render_mini.sh` | aperçu rapide en toute petite résolution |
+| `reference/` | images de référence |
