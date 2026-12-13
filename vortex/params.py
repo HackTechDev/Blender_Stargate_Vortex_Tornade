@@ -39,13 +39,14 @@ BEAT_DELAY = 0.25                           # retard de l'onde à la pointe (fra
 BEAT_COUNT = max(1, int((T_HOLD - T_SETTLE) / (BEAT_SECONDS * FPS) + 1e-6))   # nombre entier de battements
 BEAT_FRAMES = (T_HOLD - T_SETTLE) / BEAT_COUNT   # durée réelle : le dernier finit à l'aspiration
 # caméra : animée ; plan fixe si CAM_ORBIT, CAM_RECOIL, CAM_SHAKE, CAM_BEAT et CAM_PULL sont à 0
-CAM_ANGLE = 7.6                             # angle de départ autour du vortex (degrés ; 0 = profil, 90 = face)
-CAM_DIST = 21.2                             # distance de la caméra au milieu du vortex (m)
-CAM_ORBIT = 35.0                            # orbite du maintien à la fin de l'aspiration (degrés, vers la face ; 0 = aucune)
+CAM_ANGLE = 10.0                            # angle de départ autour de la Porte (degrés ; 0 = profil, 90 = face)
+CAM_DIST = 22.0                             # distance de la caméra au centre de la Porte (m)
+CAM_FACE_BACK = 4.0                         # recul supplémentaire face à la Porte, quand la tornade arrive sur la caméra (m)
+CAM_ORBIT = 160.0                           # rotation autour de la Porte sur toute la vidéo (degrés, par la face ; 0 = aucune)
 CAM_RECOIL = 1.6                            # recul sous le souffle du jaillissement (m ; 0 = aucun)
 CAM_SHAKE = 1.0                             # force des secousses (0 = aucune)
 CAM_BEAT = 0.03                             # à-coup de zoom à chaque battement (0 = aucun)
-CAM_PULL = 1.0                              # attraction vers la Porte à l'aspiration (0 = aucune)
+CAM_PULL = 0.0                              # attraction vers la Porte à l'aspiration (0 = aucune)
 CAM_END_DIST = 14.0                         # distance finale à la Porte (m), si CAM_PULL = 1
 BLOOM_STRENGTH = 0.6                        # intensité de la lueur (0 = aucune)
 BLOOM_THRESHOLD = 1.5                       # luminosité à partir de laquelle une zone rayonne

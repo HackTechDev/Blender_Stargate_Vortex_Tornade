@@ -21,7 +21,7 @@ sont regroupées à la fin.
 3. **Flou de mouvement** — *fait*
    Obturation d'une demi-image, centrée : la caméra, l'écume qui tourne et les embruns sont
    légèrement flous. Les arcs restent nets, car leur forme change à chaque image ; seul le
-   mouvement de la caméra les étire. Rendu Eevee environ 12 % plus long. Réglage `MOTION_BLUR`.
+   mouvement de la caméra les étire. Rendu Eevee de 12 à 22 % plus long selon les mesures (`render.sh -q` le coupe). Réglage `MOTION_BLUR`.
 
 4. **Profondeur de champ**
    Mise au point qui glisse de la Porte vers la pointe pendant l'orbite.
@@ -125,7 +125,8 @@ sont regroupées à la fin.
 - **Horizon déformable et impulsion unique**, par la merge request n°1 (`8eb6938`).
 - **Vidéo de 20 s** (`4ddf1f1`, puis raccourcie) : formation de 2 s, 11 s à taille maximale avec
   7 battements, 2,5 s d'horizon ouvert à la fin. Réglages `FORM_SECONDS`, `HOLD_SECONDS`, `OPEN_SECONDS`.
-- **Caméra animée réactivée** (`af13330`), après son passage en plan fixe par la merge request n°1.
+- **Caméra animée réactivée** (`af13330`), après son passage en plan fixe par la merge request n°1,
+  puis rotation de 160° autour de la Porte sur toute la vidéo, en la visant toujours.
 
 ## Par où continuer
 
