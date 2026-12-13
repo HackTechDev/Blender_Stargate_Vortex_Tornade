@@ -14,6 +14,7 @@ Le vortex est un maillage de révolution (entonnoir de tornade à front émouss�
 import bpy
 import math
 import os
+import random
 import sys
 
 # ---------------------------------------------------------------- paramètres
@@ -43,6 +44,9 @@ T_HOLD = T_SETTLE + round(HOLD_SECONDS * FPS)  # fin du maintien
 T_GONE = T_HOLD + 30                        # totalement rentré
 PLUME_WIDTH = 1.0                           # largeur du vortex déployé (fraction du profil)
 SWIRL_TWIST = -0.28                         # torsion (rad/m) ; < 0 : les spires filent vers la pointe
+ARC_RATE = 1.0                              # quantité de crépitements électriques (0 = aucun)
+ARC_WIDTH = 0.009                           # rayon du cœur des arcs (m)
+ARC_SEED = 5                                # graine : change la disposition des arcs
 FRAME_START = 1
 FRAME_END = T_GONE + round(1.5 * FPS)       # 1,5 s : la brume se dissipe devant l'horizon
 
@@ -142,6 +146,21 @@ def spray_at(f):
     return 0.45 + 0.2 * (f - T_HOLD) / (T_GONE - T_HOLD)
 
 
+def arc_rate_at(f):
+    """Nouveaux arcs par image : (sur le vortex, entre l'anneau et l'horizon)."""
+    if f < T_FORM or f > T_GONE + 0.8 * FPS:
+        return 0.0, 0.0
+    if f <= T_OPEN:
+        return 0.0, 1.2             # l'horizon se forme : l'anneau crépite
+    if f <= T_SETTLE:
+        return 3.0, 0.5
+    if f <= T_HOLD:
+        return 2.2, 0.3
+    if f <= T_GONE:
+        return 3.5, 0.8
+    return 0.0, 0.6                 # dernières décharges sur l'horizon
+
+
 def plume_profile(u):
     """Rayon du vortex en fonction de u = z/L (0 = base, 1 = front).
     Entonnoir : étroit à la base, de plus en plus large vers la pointe, front émoussé."""
@@ -223,7 +242,103 @@ def build_plume_mesh(rings=300, segs=360):
     return ob
 
 
-def build_plume_gn(material, spray_material, mist_material):
+def build_arc_source():
+    """Tracés des arcs électriques : lignes brisées ramifiées posées sur le vortex au repos.
+    Chaque arc vit quelques images ('arc_on' <= image < 'arc_off') ; Geometry Nodes ne garde
+    que les arcs actifs et les déforme comme la surface du vortex."""
+    rng = random.Random(ARC_SEED)
+    verts, edges = [], []
+    names = ('arc_on', 'arc_off', 'arc_lift', 'arc_w', 'arc_fix')
+    data = {k: [] for k in names}
+    normals = []
+
+    def zigzag(p, q, rough):
+        """Éclair 2D de p à q par déplacement récursif du milieu."""
+        pts = [p, q]
+        amp = rough * math.dist(p, q)
+        while math.dist(pts[0], pts[1]) > 0.06:
+            new = [pts[0]]
+            for a, b in zip(pts, pts[1:]):
+                d = math.dist(a, b) or 1.0
+                k = rng.gauss(0, amp) / d
+                new += [((a[0] + b[0]) / 2 - (b[1] - a[1]) * k,
+                         (a[1] + b[1]) / 2 + (b[0] - a[0]) * k), b]
+            pts, amp = new, amp * 0.55
+            if len(pts) > 128:
+                break
+        return pts
+
+    def on_plume(a0, z0):
+        def f(x, y):                        # x : le long de la circonférence, y : le long de l'axe
+            z = min(max(z0 + y, 0.05), PLUME_LEN * 0.93)
+            t = min(z / GATE_PINCH_LEN, 1.0)
+            pinch = GATE_PINCH + (1 - GATE_PINCH) * t * t * (3 - 2 * t)
+            r = plume_profile(z / PLUME_LEN)
+            slope = (plume_profile(z / PLUME_LEN + 1e-3) - r) / (1e-3 * PLUME_LEN)
+            a = a0 + x / (r * pinch)
+            k = math.hypot(1, slope)
+            return ((r * math.cos(a), r * math.sin(a), z),
+                    (math.cos(a) / k, math.sin(a) / k, -slope / k))
+        return f
+
+    def on_ring(a0):
+        def f(x, y):                        # y : distance au bord intérieur, vers le centre
+            r = R_INNER + 0.06 - y
+            a = a0 + x / R_INNER
+            return (r * math.cos(a), r * math.sin(a), 0.1), (0.0, 0.0, 1.0)
+        return f
+
+    def add_line(pts, surf, on, off, w0, w1, lift, fix):
+        n = len(pts) - 1
+        for i, p in enumerate(pts):
+            t = i / n
+            co, no = surf(*p)
+            if i:
+                edges.append((len(verts) - 1, len(verts)))
+            verts.append(co)
+            normals.extend(no)
+            for k, v in zip(names, (on, off, 0.07 + lift * math.sin(math.pi * t),
+                                    w0 + (w1 - w0) * t, fix)):
+                data[k].append(v)
+
+    def add_arc(surf, length, heading, on, lift, fix):
+        off = on + rng.choice((2, 2, 3, 4))
+        end = (length * math.cos(heading), length * math.sin(heading))
+        main = zigzag((0.0, 0.0), end, 0.16)
+        add_line(main, surf, on, off, 1.0, 0.35, lift, fix)
+        for _ in range(rng.choice((0, 1, 1, 2, 3))):      # ramifications, plus fines
+            s = main[rng.randrange(len(main) // 5, max(len(main) * 4 // 5, 1 + len(main) // 5))]
+            h = heading + rng.choice((-1, 1)) * rng.uniform(0.4, 1.1)
+            d = length * rng.uniform(0.2, 0.5)
+            add_line(zigzag(s, (s[0] + d * math.cos(h), s[1] + d * math.sin(h)), 0.18),
+                     surf, on, off, 0.55, 0.15, 0.0, fix)
+
+    for f in range(FRAME_START, FRAME_END + 1):
+        # crépitement irrégulier : des salves séparées par des accalmies
+        gust = rng.choice((0.2, 0.5, 1.0, 2.3)) * ARC_RATE
+        for rate, ring in zip(arc_rate_at(f), (False, True)):
+            count = int(rate * gust + rng.random())
+            for _ in range(count if rate else 0):
+                a0 = rng.uniform(0, 2 * math.pi)
+                if ring:
+                    add_arc(on_ring(a0), rng.uniform(0.5, 1.3), math.pi / 2 + rng.uniform(-1.2, 1.2),
+                            f, 0.15, 1.0)
+                else:
+                    add_arc(on_plume(a0, PLUME_LEN * rng.uniform(0.08, 0.88)), rng.uniform(0.6, 2.2),
+                            rng.uniform(0, 2 * math.pi), f, rng.choice((0.0, 0.0, 0.15, 0.4)), 0.0)
+
+    me = bpy.data.meshes.new("ArcSource")
+    me.from_pydata(verts, edges, [])
+    for k in names:
+        me.attributes.new(k, 'FLOAT', 'POINT').data.foreach_set('value', data[k])
+    me.attributes.new('arc_n', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', normals)
+    ob = bpy.data.objects.new("ArcSource", me)
+    bpy.context.collection.objects.link(ob)
+    ob.hide_render = ob.hide_viewport = True
+    return ob
+
+
+def build_plume_gn(material, spray_material, mist_material, arc_source, arc_materials):
     ng = bpy.data.node_groups.new("KawooshGN", 'GeometryNodeTree')
     itf = ng.interface
     itf.new_socket("Geometry", in_out='INPUT', socket_type='NodeSocketGeometry')
@@ -653,6 +768,68 @@ def build_plume_gn(material, spray_material, mist_material):
     L.new(p2v.outputs['Volume'], mmat.inputs['Geometry'])
     L.new(mmat.outputs['Geometry'], join.inputs[0])
 
+    # ------------------------------------------------ crépitements électriques
+    def arc_attr(name):
+        n = N.new('GeometryNodeInputNamedAttribute')
+        n.data_type = 'FLOAT'
+        n.inputs['Name'].default_value = name
+        return n.outputs['Attribute']
+
+    src = N.new('GeometryNodeObjectInfo')
+    src.transform_space = 'ORIGINAL'
+    src.inputs['Object'].default_value = arc_source
+    frame = tim.outputs['Frame']
+    fixed = arc_attr('arc_fix')
+    # inactif, ou encore derrière l'horizon (sauf arcs de l'anneau)
+    off_time = math_node('MAXIMUM', math_node('LESS_THAN', frame, math_node('SUBTRACT', arc_attr('arc_on'), 0.5)),
+                         math_node('GREATER_THAN', frame, math_node('SUBTRACT', arc_attr('arc_off'), 0.5)))
+    behind = math_node('MULTIPLY', math_node('LESS_THAN', new_z, 0.1), math_node('SUBTRACT', 1.0, fixed))
+    adel = N.new('GeometryNodeDeleteGeometry')
+    adel.domain = 'POINT'
+    L.new(src.outputs['Geometry'], adel.inputs['Geometry'])
+    L.new(math_node('MAXIMUM', off_time, behind), adel.inputs['Selection'])
+    # l'arc se tord d'une image à l'autre
+    jit = N.new('ShaderNodeTexNoise')
+    jit.noise_dimensions = '4D'
+    L.new(pos.outputs['Position'], jit.inputs['Vector'])
+    L.new(math_node('MULTIPLY', frame, 3.7), jit.inputs['W'])
+    jit.inputs['Scale'].default_value = 3.0
+    jit.inputs['Detail'].default_value = 3.0
+    jc = N.new('ShaderNodeVectorMath')
+    jc.operation = 'SUBTRACT'
+    L.new(jit.outputs['Color'], jc.inputs[0])
+    jc.inputs[1].default_value = (0.5, 0.5, 0.5)
+    jitter = vmath('SCALE', jc.outputs[0], 0.22)
+    an = named('arc_n')
+    lifted = vmath('SCALE', an, arc_attr('arc_lift'))
+    on_plume = place(vmath('ADD', vmath('ADD', comb.outputs[0], vmath('SCALE', an, disp)),
+                           vmath('ADD', lifted, jitter)))
+    on_ring = vmath('ADD', vmath('ADD', pos.outputs['Position'], lifted), jitter)
+    amix = N.new('ShaderNodeMix')
+    amix.data_type = 'VECTOR'
+    L.new(fixed, amix.inputs[0])
+    vec_in = [k for k in amix.inputs if k.type == 'VECTOR' and k.name in 'AB']
+    L.new(on_plume, vec_in[0])
+    L.new(on_ring, vec_in[1])
+    asp = N.new('GeometryNodeSetPosition')
+    L.new(adel.outputs['Geometry'], asp.inputs['Geometry'])
+    L.new(next(k for k in amix.outputs if k.type == 'VECTOR'), asp.inputs['Position'])
+    m2c = N.new('GeometryNodeMeshToCurve')
+    L.new(asp.outputs['Geometry'], m2c.inputs['Mesh'])
+    # cœur fin et blanc, entouré d'un halo transparent
+    for mat, radius, sides in ((arc_materials[0], ARC_WIDTH, 6), (arc_materials[1], ARC_WIDTH * 11, 12)):
+        circ = N.new('GeometryNodeCurvePrimitiveCircle')
+        circ.inputs['Resolution'].default_value = sides
+        circ.inputs['Radius'].default_value = radius
+        c2m = N.new('GeometryNodeCurveToMesh')
+        L.new(m2c.outputs['Curve'], c2m.inputs['Curve'])
+        L.new(circ.outputs['Curve'], c2m.inputs['Profile Curve'])
+        L.new(arc_attr('arc_w'), c2m.inputs['Scale'])
+        amat = N.new('GeometryNodeSetMaterial')
+        amat.inputs['Material'].default_value = mat
+        L.new(c2m.outputs['Mesh'], amat.inputs['Geometry'])
+        L.new(amat.outputs['Geometry'], join.inputs[0])
+
     L.new(join.outputs['Geometry'], go.inputs['Geometry'])
     return ng, {k.name: k.identifier for k in (s_ext, s_spr, s_swa, s_col)}
 
@@ -842,6 +1019,42 @@ def spray_material():
     return m
 
 
+def arc_materials():
+    """Arcs électriques : (cœur blanc bleuté très lumineux, halo bleu-violet qui s'estompe au bord)."""
+    core, n, l = new_mat("ArcCore")
+    n.remove(n['Principled BSDF'])
+    em = n.new('ShaderNodeEmission')
+    em.inputs['Color'].default_value = (0.45, 0.62, 1.0, 1)
+    em.inputs['Strength'].default_value = 22.0
+    l.new(em.outputs[0], n['Material Output'].inputs['Surface'])
+
+    halo, n, l = new_mat("ArcHalo")
+    n.remove(n['Principled BSDF'])
+    halo.surface_render_method = 'BLENDED'
+    em = n.new('ShaderNodeEmission')
+    em.inputs['Color'].default_value = (0.12, 0.22, 1.0, 1)
+    lw = n.new('ShaderNodeLayerWeight')
+    lw.inputs['Blend'].default_value = 0.5
+    face = n.new('ShaderNodeMath')          # 1 face à la caméra, 0 au bord du tube
+    face.operation = 'SUBTRACT'
+    face.inputs[0].default_value = 1.0
+    l.new(lw.outputs['Facing'], face.inputs[1])
+    pw = n.new('ShaderNodeMath')
+    pw.operation = 'POWER'
+    l.new(face.outputs[0], pw.inputs[0])
+    pw.inputs[1].default_value = 3.0
+    st = n.new('ShaderNodeMath')
+    st.operation = 'MULTIPLY'
+    l.new(pw.outputs[0], st.inputs[0])
+    st.inputs[1].default_value = 4.0
+    l.new(st.outputs[0], em.inputs['Strength'])
+    add = n.new('ShaderNodeAddShader')
+    l.new(em.outputs[0], add.inputs[0])
+    l.new(n.new('ShaderNodeBsdfTransparent').outputs[0], add.inputs[1])
+    l.new(add.outputs[0], n['Material Output'].inputs['Surface'])
+    return core, halo
+
+
 def mist_material(name, density_scale, noise_scale, radial=None, grid=None):
     """Brume bleutée : volume dont la densité est modulée par un bruit animé.
     Renvoie (matériau, nœud Valeur 'amount' à animer)."""
@@ -939,7 +1152,7 @@ def build_scene():
     pmat = plume_material()
     mmat, mist_amount = mist_material("MistMat", 2.2, 0.8, grid='density')
     haze_amount = build_haze()
-    ng, ids = build_plume_gn(pmat, spray_material(), mmat)
+    ng, ids = build_plume_gn(pmat, spray_material(), mmat, build_arc_source(), arc_materials())
     mod = plume.modifiers.new("Kawoosh", 'NODES')
     mod.node_group = ng
     plume.data.materials.append(pmat)
