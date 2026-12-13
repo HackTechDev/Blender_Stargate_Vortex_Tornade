@@ -104,7 +104,7 @@ Les plus rentables sont regroupées à la fin.
     matériaux) faciliterait les modifications.
     Effort moyen ; aucun changement visible.
 
-20. **Vérifications automatiques**
+20. **Vérifications automatiques** — *fait*
     Un petit script qui contrôle, sans rendu, le cadrage et la taille de la tornade aux images
     clés, comme les vérifications faites jusqu'ici.
     Effort moyen.

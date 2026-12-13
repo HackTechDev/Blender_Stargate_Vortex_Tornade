@@ -89,6 +89,21 @@ Pour construire la scène sans rendu :
 blender -b --python kawoosh.py
 ```
 
+## Vérifications
+
+`./check.sh` contrôle la scène sans aucun rendu, de 30 s à 3 min selon la durée de l'animation :
+
+- la durée correspond aux réglages : sinon, la scène est périmée et il faut ajouter `-r` ;
+- la tornade suit sa courbe d'extension ;
+- l'anneau et la tornade restent dans le cadre, sans que la caméra s'en approche trop ;
+- les battements gonflent la tornade, quand ils sont activés ;
+- les arcs crépitent à taille maximale, et jamais avant l'ouverture ;
+- la tornade est entièrement rentrée après l'aspiration ;
+- l'horizon se creuse de `GATE_PUSH`, puis redevient plat ;
+- la lueur est active si `BLOOM_STRENGTH` est supérieur à 0.
+
+`./check.sh -r` reconstruit d'abord la scène. Le code de sortie vaut 1 si une vérification échoue.
+
 ## Déroulé
 
 153 images à 24 images/s, soit environ 6,4 s avec les réglages par défaut.
@@ -168,6 +183,7 @@ Pour retrouver la caméra animée : `CAM_ANGLE` 7.6, `CAM_DIST` 21.2, `CAM_ORBIT
 | `vortex/scene.py` | assemblage de la scène et animation |
 | `vortex/utils.py` | petits utilitaires Blender |
 | `render.sh` | rendu de l'animation et encodage MP4 |
+| `check.sh`, `check.py` | vérifications automatiques, sans rendu |
 | `render_mini.sh` | aperçu rapide en toute petite résolution |
 | `LICENSE` | licence MIT |
 | `reference/` | images de référence, locales uniquement (non versionnées) |
