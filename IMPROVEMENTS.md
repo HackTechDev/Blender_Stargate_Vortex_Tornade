@@ -36,7 +36,7 @@ Les plus rentables sont regroupées à la fin.
 
 ## Animation
 
-7. **Les battements se voient sur l'horizon**
+7. **Les battements se voient sur l'horizon** — *fait*
    Une onde concentrique sur la surface de l'horizon à chaque « poum », et une bouffée
    d'embruns au même moment.
    Effort moyen, impact moyen.

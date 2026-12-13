@@ -59,6 +59,9 @@ CAM_END_DIST = 14.0                         # distance finale à la Porte (m)
 BLOOM_STRENGTH = 0.6                        # intensité de la lueur (0 = aucune)
 BLOOM_THRESHOLD = 1.5                       # luminosité à partir de laquelle une zone rayonne
 BLOOM_SIZE = 0.65                           # étendue de la lueur (0 à 1)
+BEAT_RIPPLE = 1.0                           # onde sur l'horizon à chaque battement (0 = aucune)
+BEAT_SPRAY = 0.3                            # bouffée d'embruns à chaque battement (0 = aucune)
+WAVE_SPEED = 5.0                            # vitesse des ondes sur l'horizon (m/s)
 ARC_RATE = 1.0                              # quantité de crépitements électriques (0 = aucun)
 ARC_WIDTH = 0.009                           # rayon du cœur des arcs (m)
 ARC_SEED = 5                                # graine : change la disposition des arcs
@@ -177,6 +180,28 @@ def beat_at(f, u=0.0):
     if not 0 < x < BEAT_COUNT:
         return 0.0
     return sum(k * math.exp(-((x % 1.0 - c) / w) ** 2) for c, w, k in BEAT_THUMPS)
+
+
+def wave_events():
+    """Ondes concentriques sur l'horizon : (image de départ, amplitude)."""
+    events = []
+    for i in range(BEAT_COUNT):
+        for c, _, k in BEAT_THUMPS:
+            events.append((T_SETTLE + (i + c) * BEAT_FRAMES, BEAT_RIPPLE * k))
+    return sorted(events)
+
+
+def waves_at(f, events, slots=2):
+    """(rayon du front en m, amplitude) des ondes les plus récentes à l'image f."""
+    out = []
+    for t, k in reversed(events):
+        if t <= f and len(out) < slots:
+            age = (f - t) / FPS
+            front = age * WAVE_SPEED
+            # s'amortit et s'éteint en atteignant le bord
+            amp = k * math.exp(-age / 0.8) * (1 - smoothstep((front - R_INNER) / 0.8))
+            out.append((front, amp))
+    return out + [(0.0, 0.0)] * (slots - len(out))
 
 
 def arc_rate_at(f):
@@ -988,6 +1013,7 @@ def build_horizon():
         return nd.outputs[0]
 
     v_open, v_flash, v_swirl = val('open', 1.0), val('flash', 1.0), val('swirl', 0.0)
+    waves = [(val('wave%d_r' % i, 0.0), val('wave%d_a' % i, 0.0)) for i in range(2)]
 
     coord = n.new('ShaderNodeTexCoord')
     sxyz = n.new('ShaderNodeSeparateXYZ')
@@ -1023,10 +1049,23 @@ def build_horizon():
     ramp.inputs['From Max'].default_value = 0.7
     ramp.inputs['To Min'].default_value = 0.6
     ramp.inputs['To Max'].default_value = 3.0
-    l.new(mth('MULTIPLY', ramp.outputs['Result'], v_flash.outputs[0]), bsdf_in(b, 'Emission Strength'))
+    # ondes concentriques : crête lumineuse qui file du centre vers le bord
+    rm = mth('MULTIPLY', r, R_INNER)
+    height, crest = 0.0, 0.0
+    for v_r, v_a in waves:
+        d = mth('SUBTRACT', rm, v_r.outputs[0])
+        env = mth('MULTIPLY', mth('EXPONENT', mth('MULTIPLY', mth('MULTIPLY', d, d), -1 / 0.5 ** 2)), v_a.outputs[0])
+        ripple = mth('MULTIPLY', mth('SINE', mth('MULTIPLY', d, 2 * math.pi / 0.55)), env)
+        height = mth('ADD', height, ripple)
+        crest = mth('ADD', crest, mth('MAXIMUM', ripple, 0.0))
+    # l'horizon sature au blanc : l'onde doit assombrir ses creux pour se voir
+    glow = mth('MULTIPLY', ramp.outputs['Result'],
+               mth('MAXIMUM', mth('ADD', 1.0, mth('ADD', mth('MULTIPLY', height, 1.7),
+                                                     mth('MULTIPLY', crest, 0.6))), 0.05))
+    l.new(mth('MULTIPLY', glow, v_flash.outputs[0]), bsdf_in(b, 'Emission Strength'))
     bump = n.new('ShaderNodeBump')
     bump.inputs['Strength'].default_value = 0.6
-    l.new(tex.outputs['Fac'], bump.inputs['Height'])
+    l.new(mth('ADD', tex.outputs['Fac'], mth('MULTIPLY', height, 0.5)), bump.inputs['Height'])
     l.new(bump.outputs['Normal'], b.inputs['Normal'])
 
     # formation : l'eau apparaît au bord et se referme vers le centre (bord irrégulier)
@@ -1045,7 +1084,7 @@ def build_horizon():
     out = n['Material Output']
     l.new(mix.outputs[0], out.inputs['Surface'])
     disc.data.materials.append(m)
-    return {'open': v_open, 'flash': v_flash, 'swirl': v_swirl}
+    return {'open': v_open, 'flash': v_flash, 'swirl': v_swirl, 'waves': waves}
 
 
 def plume_material():
@@ -1307,11 +1346,12 @@ def build_scene():
     inner.data.shadow_soft_size = 2.0
 
     swirl_angle = 0.0
+    events = wave_events()
     for f in range(FRAME_START, FRAME_END + 1):
         e = extend_at(f) + 0.2 * BEAT_SWELL * beat_at(f, 1.0)      # la pointe avance un peu à chaque battement
         if f > FRAME_START:
             swirl_angle += swirl_speed(f) / FPS
-        for name, val in (("Extend", e), ("Spray", spray_at(f)),
+        for name, val in (("Extend", e), ("Spray", spray_at(f) + BEAT_SPRAY * beat_at(f, 0.5)),
                           ("Swirl Angle", swirl_angle), ("Collapse", collapse_at(f)),
                           ("Beat Phase", beat_phase_at(f))):
             sock = getattr(mod.properties.inputs, ids[name])   # API Blender 5.x
@@ -1322,6 +1362,10 @@ def build_scene():
                           (mist_amount, mist_at(f)), (haze_amount, haze_at(f))):
             node.outputs[0].default_value = val
             node.outputs[0].keyframe_insert("default_value", frame=f)
+        for (v_r, v_a), (front, amp) in zip(hz['waves'], waves_at(f, events)):
+            for node, val in ((v_r, front), (v_a, amp)):
+                node.outputs[0].default_value = val
+                node.outputs[0].keyframe_insert("default_value", frame=f)
         inner.location = (0, -PLUME_LEN * 0.45 * max(e, 0.05), 0)
         inner.keyframe_insert("location", frame=f)
         inner.data.energy = (300 + 1500 * min(e, 1.0)) * flash_at(f) * (horizon_open_at(f) > 0)

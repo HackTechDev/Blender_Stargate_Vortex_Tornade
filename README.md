@@ -11,6 +11,7 @@ Geometry Nodes : aucun modèle ni texture externe, aucune simulation à précalc
 - Aspiration du vortex, puis dissipation de la brume
 - Caméra qui réagit à l'action : secousses, orbite, attraction vers la Porte
 - Lueur (*bloom*) autour du flash, de l'horizon et des arcs
+- Ondes sur l'horizon et bouffées d'embruns à chaque battement
 
 ## Prérequis
 
@@ -102,6 +103,9 @@ Les principaux paramètres sont en haut de `kawoosh.py`.
 | `BLOOM_STRENGTH` | 0.6 | intensité de la lueur (0 = aucune) |
 | `BLOOM_THRESHOLD` | 1.5 | luminosité à partir de laquelle une zone rayonne |
 | `BLOOM_SIZE` | 0.65 | étendue du halo (0 à 1) |
+| `BEAT_RIPPLE` | 1.0 | onde sur l'horizon à chaque battement (0 = aucune) |
+| `BEAT_SPRAY` | 0.3 | bouffée d'embruns à chaque battement (0 = aucune) |
+| `WAVE_SPEED` | 5.0 | vitesse des ondes sur l'horizon (m/s) |
 
 Les battements s'étirent pour remplir exactement `HOLD_SECONDS` : avec 10 s, il y en a 6, de 1,67 s chacun.
 
