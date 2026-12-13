@@ -30,7 +30,7 @@ export BLENDER=/chemin/vers/blender
 
 ```bash
 ./render_mini.sh                    # aperçu en 192×108
-./render_mini.sh -p 25 -f 51-153    # aspiration et stabilisation, en 480×270
+./render_mini.sh -p 25 -f 330-430   # aspiration et retour de l'horizon, en 480×270
 ./render.sh                         # rendu complet en 1920×1080
 ```
 
@@ -62,7 +62,7 @@ Pendant le rendu, la progression affiche le temps moyen par image, le temps rest
 de fin prévue :
 
 ```
-   image 50/153  3,2 s/image  reste 5 min 29 s  fin vers 14:32
+   image 200/707  3,2 s/image  reste 27 min 02 s  fin vers 14:32
 ```
 
 Le dossier de sortie contient `frames/` (images PNG), `kawoosh.mp4`, `render.log` et
@@ -78,7 +78,7 @@ Les aperçus de `render_mini.sh` vont dans `renders/mini_AAAAMMJJ_HHMMSS`.
 Le GIF pèse environ 0,5 Mo par seconde d'animation : mieux vaut un extrait de quelques secondes.
 
 ```bash
-./render_mini.sh -p 25 -G -f 1-105        # impulsion et premières ondes
+./render_mini.sh -p 25 -G -f 40-130       # flash, jaillissement et premiers battements
 mkdir -p docs && cp "$(ls -t renders/*/kawoosh.gif | head -n 1)" docs/kawoosh.gif   # le plus récent
 ```
 
@@ -130,19 +130,47 @@ blender -b kawoosh.blend --python sound.py -- kawoosh.wav
 
 ## Déroulé
 
-153 images à 24 images/s, soit environ 6,4 s avec les réglages par défaut.
+707 images à 24 images/s, soit environ 29,5 s avec les réglages par défaut. L'instant indiqué est
+le début de l'image.
 
-Par défaut, la caméra est fixe. La dernière colonne décrit la caméra animée, en option (voir « Réglages »).
+| N° | Moment | Images | Instant | Durée |
+|---|---|---|---|---|
+| 1 | **Formation de l'horizon** : il apparaît au bord de l'anneau et se referme lentement vers le centre ; l'anneau crépite, souffle qui monte | 2 → 50 | 0,04 → 2,04 s | 2 s |
+| 2 | **Flash** : pic de lumière, « boum » grave | 49 | 2,00 s | |
+| 3 | **Jaillissement** : la tornade sort, avec un léger dépassement (108 % de sa longueur) | 50 → 69 | 2,04 → 2,83 s | 0,8 s |
+| 4 | **Stabilisation** : elle revient à sa longueur normale | 69 → 77 | 2,83 → 3,17 s | 0,3 s |
+| 5 | **Taille maximale, 7 battements de cœur** : la tornade gonfle et s'illumine, onde sur l'horizon et bouffée d'embruns à chaque « poum-poum » | 77 → 341 | 3,17 → 14,17 s | 11 s |
+| 6 | **Aspiration** : la tornade rentre en cône en accélérant, le tourbillon s'emballe | 341 → 371 | 14,17 → 15,42 s | 1,25 s |
+| 7 | **Retour du vortex** : choc, onde de choc sur l'horizon | 371 | 15,42 s | |
+| 8 | **Creux de l'horizon** : il recule jusqu'à 2,5 m vers l'arrière | 371 → 377 | 15,42 → 15,67 s | 0,25 s |
+| 9 | **Retour vers l'avant** : l'horizon revient jusqu'à 1 m vers l'avant | 377 → 390 | 15,67 → 16,21 s | 0,55 s |
+| 10 | **Retour à plat** | 390 → 407 | 16,21 → 16,92 s | 0,7 s |
+| 11 | **Horizon ouvert et calme** : la Porte reste ouverte, l'horizon ondule doucement | 419 → 707 | 17,42 → 29,42 s | 12 s |
 
-| Phase | Images | Durée | Caméra animée (option) |
-|---|---|---|---|
-| Formation de l'horizon | 1 à 12 | 0,5 s | immobile, secousse au flash |
-| Jaillissement | 12 à 31 | 0,8 s | recule sous le souffle et vibre |
-| Stabilisation du vortex | 31 à 39 | 0,3 s | se calme |
-| Taille maximale | 39 à 51 | 0,5 s | commence son orbite vers la face |
-| Aspiration | 51 à 81 | 1,25 s | termine son orbite, attirée vers la Porte en accélérant |
-| Recul de l'horizon (81 à 87), retour vers l'avant (87 à 100), à plat dès 117, ondes | 81 à 129 | 2 s | arrêt net, léger rebond, puis plan fixe |
-| Horizon calme | 129 à 153 | 1 s | plan fixe |
+Effets qui couvrent plusieurs moments :
+
+- **Arcs électriques** : sur l'anneau dès la formation (1), sur la tornade du jaillissement à
+  l'aspiration (3 à 6), puis quelques dernières décharges jusqu'à l'image 390 (16,21 s).
+- **Ondes à la surface de l'horizon** : à chaque battement (5), puis de plus en plus faibles après le
+  retour du vortex, de l'image 371 à environ l'image 419.
+
+Pour changer le rythme : `FORM_SECONDS` (1, formation), `EMERGE_SECONDS` (3, jaillissement),
+`HOLD_SECONDS` (5, taille maximale), `CALM_SECONDS` (8 à 10, stabilisation de l'horizon) et
+`OPEN_SECONDS` (11, horizon ouvert), puis reconstruire la scène avec `-r`.
+
+### Caméra
+
+Par défaut, la caméra est fixe. Avec la caméra animée, en option (voir « Réglages ») :
+
+| Moments | Caméra animée |
+|---|---|
+| 1 et 2 | immobile, secousse au flash |
+| 3 | recule sous le souffle et vibre |
+| 4 | se calme |
+| 5 | commence son orbite vers la face |
+| 6 | termine son orbite, attirée vers la Porte en accélérant |
+| 7 à 10 | arrêt net, léger rebond, puis plan fixe |
+| 11 | plan fixe |
 
 ## Réglages
 
@@ -150,16 +178,18 @@ Les principaux paramètres sont dans `vortex/params.py`.
 
 | Réglage | Valeur | Effet |
 |---|---|---|
+| `FORM_SECONDS` | 2.0 | durée de formation de l'horizon, jusqu'au flash |
 | `EMERGE_SECONDS` | 0.8 | durée du jaillissement |
-| `HOLD_SECONDS` | 0.5 | durée à taille maximale |
+| `HOLD_SECONDS` | 11.0 | durée à taille maximale |
 | `CALM_SECONDS` | 2.0 | durée de stabilisation de l'horizon après le retour du vortex |
+| `OPEN_SECONDS` | 12.0 | horizon ouvert et calme à la fin |
 | `PLUME_LEN` | 9.5 | longueur du vortex (m) |
 | `PLUME_WIDTH` | 1.0 | largeur du vortex |
 | `SWAY` | 0.35 | ondulation de l'axe (m) |
 | `SWIRL_BANDS` | 3 | nombre de spires (entier) |
 | `BEAT_SECONDS` | 1.5 | durée minimale d'un battement |
-| `BEAT_SWELL` | 0.0 | gonflement à chaque battement (0 = aucun) |
-| `BEAT_GLOW` | 0.0 | surcroît de lumière à chaque battement (0 = aucun) |
+| `BEAT_SWELL` | 0.13 | gonflement à chaque battement (0 = aucun) |
+| `BEAT_GLOW` | 0.9 | surcroît de lumière à chaque battement (0 = aucun) |
 | `ARC_RATE` | 1.0 | quantité d'arcs électriques (0 = aucun) |
 | `ARC_WIDTH` | 0.009 | épaisseur des arcs (m) |
 | `SEED` | 0 | graine de tout l'aléatoire : un autre entier donne une autre prise |
@@ -174,8 +204,8 @@ Les principaux paramètres sont dans `vortex/params.py`.
 | `BLOOM_STRENGTH` | 0.6 | intensité de la lueur (0 = aucune) |
 | `BLOOM_THRESHOLD` | 1.5 | luminosité à partir de laquelle une zone rayonne |
 | `BLOOM_SIZE` | 0.65 | étendue du halo (0 à 1) |
-| `BEAT_RIPPLE` | 0.0 | onde sur l'horizon à chaque battement (0 = aucune) |
-| `BEAT_SPRAY` | 0.0 | bouffée d'embruns à chaque battement (0 = aucune) |
+| `BEAT_RIPPLE` | 1.0 | onde sur l'horizon à chaque battement (0 = aucune) |
+| `BEAT_SPRAY` | 0.3 | bouffée d'embruns à chaque battement (0 = aucune) |
 | `WAVE_SPEED` | 5.0 | vitesse des ondes sur l'horizon (m/s) |
 | `SLAM_RIPPLE` | 2.0 | ondes quand le vortex rentre dans l'horizon : force de la première (0 = aucune) |
 | `GATE_PUSH` | 2.5 | recul de l'horizon vers l'arrière au retour du vortex (m, au centre ; 0 = aucun) |
@@ -184,9 +214,9 @@ Les principaux paramètres sont dans `vortex/params.py`.
 | `CONE_BASE` | 0.9 | retrait : rayon du cône au ras de la Porte (fraction de l'anneau) |
 | `CONE_SHAPE` | 0.6 | retrait : < 1 dôme arrondi, 1 cône droit, > 1 pointe effilée |
 
-Les battements sont désactivés par défaut. Pour retrouver une tornade qui bat longuement :
-`EMERGE_SECONDS` 2.0, `HOLD_SECONDS` 10.0, `BEAT_SWELL` 0.13, `BEAT_GLOW` 0.9, `BEAT_RIPPLE` 1.0,
-`BEAT_SPRAY` 0.3 et `CAM_BEAT` 0.03. Les battements s'étirent pour remplir exactement `HOLD_SECONDS` : avec 10 s, il y en a 6, de 1,67 s chacun.
+Les battements s'étirent pour remplir exactement `HOLD_SECONDS` : avec 11 s, il y en a 7, de 1,57 s
+chacun. Pour une impulsion unique et brève (6,4 s au total) : `FORM_SECONDS` 0.42, `HOLD_SECONDS` 0.5,
+`OPEN_SECONDS` 1.0, et `BEAT_SWELL`, `BEAT_GLOW`, `BEAT_RIPPLE`, `BEAT_SPRAY` à 0.
 
 Pour retrouver la caméra animée : `CAM_ANGLE` 7.6, `CAM_DIST` 21.2, `CAM_ORBIT` 35.0, `CAM_RECOIL` 1.6,
 `CAM_SHAKE` 1.0 et `CAM_PULL` 1.0.
