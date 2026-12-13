@@ -67,7 +67,7 @@ ARC_WIDTH = 0.009                           # rayon du cœur des arcs (m)
 GATE_HUM = 1.0                              # bourdonnement de la Porte ouverte, à la fin (volume ; 0 = aucun)
 SEED = 0                                    # graine de tout l'aléatoire : change d'entier pour une autre prise
 FRAME_START = 1
-OPEN_SECONDS = 12.0                         # horizon ouvert et calme à la fin, après sa stabilisation
+OPEN_SECONDS = 2.5                          # horizon ouvert et calme à la fin, après sa stabilisation
 FRAME_END = T_GONE + round((CALM_SECONDS + OPEN_SECONDS) * FPS)
 
 # « poum-poum » : (instant, largeur, force) de chaque coup, en fraction de battement

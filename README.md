@@ -64,7 +64,7 @@ Pendant le rendu, la progression affiche le temps moyen par image, le temps rest
 de fin prévue :
 
 ```
-   image 200/707  3,2 s/image  reste 27 min 02 s  fin vers 14:32
+   image 200/479  3,2 s/image  reste 14 min 53 s  fin vers 14:20
 ```
 
 Le dossier de sortie contient `frames/` (images PNG), `kawoosh.mp4`, `render.log` et
@@ -132,7 +132,7 @@ blender -b kawoosh.blend --python sound.py -- kawoosh.wav
 
 ## Déroulé
 
-707 images à 24 images/s, soit environ 29,5 s avec les réglages par défaut. L'instant indiqué est
+479 images à 24 images/s, soit environ 20 s avec les réglages par défaut. L'instant indiqué est
 le début de l'image.
 
 | N° | Moment | Images | Instant | Durée |
@@ -147,7 +147,7 @@ le début de l'image.
 | 8 | **Creux de l'horizon** : il recule jusqu'à 2,5 m vers l'arrière | 371 → 377 | 15,42 → 15,67 s | 0,25 s |
 | 9 | **Retour vers l'avant** : l'horizon revient jusqu'à 1 m vers l'avant | 377 → 390 | 15,67 → 16,21 s | 0,55 s |
 | 10 | **Retour à plat** | 390 → 407 | 16,21 → 16,92 s | 0,7 s |
-| 11 | **Horizon ouvert et calme** : la Porte reste ouverte, l'horizon ondule doucement | 419 → 707 | 17,42 → 29,42 s | 12 s |
+| 11 | **Horizon ouvert et calme** : la Porte reste ouverte, l'horizon ondule doucement | 419 → 479 | 17,42 → 19,92 s | 2,5 s |
 
 Effets qui couvrent plusieurs moments :
 
@@ -184,7 +184,7 @@ Les principaux paramètres sont dans `vortex/params.py`.
 | `EMERGE_SECONDS` | 0.8 | durée du jaillissement |
 | `HOLD_SECONDS` | 11.0 | durée à taille maximale |
 | `CALM_SECONDS` | 2.0 | durée de stabilisation de l'horizon après le retour du vortex |
-| `OPEN_SECONDS` | 12.0 | horizon ouvert et calme à la fin |
+| `OPEN_SECONDS` | 2.5 | horizon ouvert et calme à la fin |
 | `PLUME_LEN` | 9.5 | longueur du vortex (m) |
 | `PLUME_WIDTH` | 1.0 | largeur du vortex |
 | `SWAY` | 0.35 | ondulation de l'axe (m) |

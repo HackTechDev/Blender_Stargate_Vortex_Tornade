@@ -76,7 +76,7 @@ sont regroupées à la fin.
 
 14. **L'horizon éclaire la salle**
     Des reflets d'eau qui dansent sur le sol et l'anneau (texture animée projetée par une lampe),
-    surtout pendant les 12 s d'horizon ouvert à la fin.
+    surtout pendant l'horizon ouvert à la fin.
     Effort moyen, impact fort.
 
 ## Son
@@ -122,8 +122,8 @@ sont regroupées à la fin.
 ## Réalisé en dehors de cette liste
 
 - **Horizon déformable et impulsion unique**, par la merge request n°1 (`8eb6938`).
-- **Vidéo de 29,5 s** (`4ddf1f1`) : formation de 2 s, 11 s à taille maximale avec 7 battements,
-  12 s d'horizon ouvert à la fin. Réglages `FORM_SECONDS`, `HOLD_SECONDS`, `OPEN_SECONDS`.
+- **Vidéo de 20 s** (`4ddf1f1`, puis raccourcie) : formation de 2 s, 11 s à taille maximale avec
+  7 battements, 2,5 s d'horizon ouvert à la fin. Réglages `FORM_SECONDS`, `HOLD_SECONDS`, `OPEN_SECONDS`.
 - **Caméra animée réactivée** (`af13330`), après son passage en plan fixe par la merge request n°1.
 
 ## Par où continuer
