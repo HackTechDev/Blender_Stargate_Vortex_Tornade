@@ -39,11 +39,16 @@ T_OPEN = 12                                 # flash + début du jaillissement
 EMERGE_SECONDS = 2.0                        # durée du jaillissement (sortie de l'anneau)
 T_PEAK = T_OPEN + round(EMERGE_SECONDS * FPS)  # extension maximale (léger dépassement)
 T_SETTLE = T_PEAK + 8                       # se stabilise à 1.0
-HOLD_SECONDS = 3.0                          # durée du maintien en position déployée
+HOLD_SECONDS = 4.5                          # durée du maintien en position déployée
 T_HOLD = T_SETTLE + round(HOLD_SECONDS * FPS)  # fin du maintien
 T_GONE = T_HOLD + 30                        # totalement rentré
 PLUME_WIDTH = 1.0                           # largeur du vortex déployé (fraction du profil)
 SWIRL_TWIST = -0.28                         # torsion (rad/m) ; < 0 : les spires filent vers la pointe
+BEAT_SECONDS = 1.5                          # durée d'un battement de cœur (tornade déployée)
+BEAT_SWELL = 0.13                           # gonflement du rayon à chaque battement (0 = aucun)
+BEAT_GLOW = 0.9                             # surcroît de lumière à chaque battement
+BEAT_DELAY = 0.25                           # retard de l'onde à la pointe (fraction de battement)
+BEAT_COUNT = int((T_HOLD - T_SETTLE) / (BEAT_SECONDS * FPS))   # battements pendant le maintien
 ARC_RATE = 1.0                              # quantité de crépitements électriques (0 = aucun)
 ARC_WIDTH = 0.009                           # rayon du cœur des arcs (m)
 ARC_SEED = 5                                # graine : change la disposition des arcs
@@ -144,6 +149,24 @@ def spray_at(f):
         # retombe en ~0,5 s puis reste à un niveau modéré pendant le maintien
         return 0.7 - 0.3 * min(1.0, (f - T_SETTLE) / (FPS * 0.5))
     return 0.45 + 0.2 * (f - T_HOLD) / (T_GONE - T_HOLD)
+
+
+# « poum-poum » : (instant, largeur, force) de chaque coup, en fraction de battement
+BEAT_THUMPS = ((0.20, 0.09, 1.0), (0.46, 0.09, 0.6))
+
+
+def beat_phase_at(f):
+    """Nombre de battements écoulés depuis que la tornade a atteint sa taille maximale."""
+    return (f - T_SETTLE) / (BEAT_SECONDS * FPS)
+
+
+def beat_at(f, u=0.0):
+    """Intensité du battement (0 à 1) à la distance u de la Porte (0 = base, 1 = pointe).
+    Même formule que dans build_plume_gn."""
+    x = beat_phase_at(f) - u * BEAT_DELAY
+    if not 0 < x < BEAT_COUNT:
+        return 0.0
+    return sum(k * math.exp(-((x % 1.0 - c) / w) ** 2) for c, w, k in BEAT_THUMPS)
 
 
 def arc_rate_at(f):
@@ -361,6 +384,8 @@ def build_plume_gn(material, spray_material, mist_material, arc_source, arc_mate
     s_col.default_value = 0.0
     s_wid = itf.new_socket("Width", in_out='INPUT', socket_type='NodeSocketFloat')
     s_wid.default_value = PLUME_WIDTH
+    s_bea = itf.new_socket("Beat Phase", in_out='INPUT', socket_type='NodeSocketFloat')
+    s_bea.default_value = -1.0
 
     N, L = ng.nodes, ng.links
     gi = N.new('NodeGroupInput')
@@ -519,6 +544,17 @@ def build_plume_gn(material, spray_material, mist_material, arc_source, arc_mate
     wf = math_node('ADD', math_node('MULTIPLY', gi.outputs['Width'], math_node('SUBTRACT', 1.0, c)),
                    math_node('MULTIPLY', c, 0.75))
     radial = math_node('MULTIPLY', pinch.outputs['Result'], wf)
+    # battement de cœur : une onde part de la Porte et gonfle la tornade jusqu'à la pointe
+    bx = math_node('SUBTRACT', gi.outputs['Beat Phase'], math_node('MULTIPLY', new_z, BEAT_DELAY / PLUME_LEN))
+    beat = 0.0
+    for centre, width, force in BEAT_THUMPS:
+        d = math_node('DIVIDE', math_node('SUBTRACT', math_node('FRACT', bx), centre), width)
+        thump = math_node('EXPONENT', math_node('MULTIPLY', math_node('MULTIPLY', d, d), -1.0))
+        beat = math_node('ADD', beat, math_node('MULTIPLY', thump, force))
+    beating = math_node('MULTIPLY', math_node('GREATER_THAN', bx, 0.0),
+                        math_node('LESS_THAN', bx, float(BEAT_COUNT)))
+    beat = math_node('MULTIPLY', beat, beating)
+    radial = math_node('MULTIPLY', radial, math_node('ADD', 1.0, math_node('MULTIPLY', beat, BEAT_SWELL)))
     comb = N.new('ShaderNodeCombineXYZ')
     L.new(math_node('MULTIPLY', sep.outputs['X'], radial), comb.inputs['X'])
     L.new(math_node('MULTIPLY', sep.outputs['Y'], radial), comb.inputs['Y'])
@@ -577,9 +613,14 @@ def build_plume_gn(material, spray_material, mist_material, arc_source, arc_mate
     cst.inputs['Name'].default_value = 'crest'
     L.new(rest.outputs['Geometry'], cst.inputs['Geometry'])
     L.new(crest, cst.inputs['Value'])
+    bst = N.new('GeometryNodeStoreNamedAttribute')
+    bst.data_type = 'FLOAT'
+    bst.inputs['Name'].default_value = 'beat'
+    L.new(cst.outputs['Geometry'], bst.inputs['Geometry'])
+    L.new(beat, bst.inputs['Value'])
 
     sp = N.new('GeometryNodeSetPosition')
-    L.new(cst.outputs['Geometry'], sp.inputs['Geometry'])
+    L.new(bst.outputs['Geometry'], sp.inputs['Geometry'])
     L.new(place(add.outputs[0]), sp.inputs['Position'])
 
     # ------------------------------------------------ gouttelettes & filaments
@@ -831,7 +872,7 @@ def build_plume_gn(material, spray_material, mist_material, arc_source, arc_mate
         L.new(amat.outputs['Geometry'], join.inputs[0])
 
     L.new(join.outputs['Geometry'], go.inputs['Geometry'])
-    return ng, {k.name: k.identifier for k in (s_ext, s_spr, s_swa, s_col)}
+    return ng, {k.name: k.identifier for k in (s_ext, s_spr, s_swa, s_col, s_bea)}
 
 
 def build_ring():
@@ -998,7 +1039,17 @@ def plume_material():
     glow.inputs['From Max'].default_value = 0.0
     glow.inputs['To Min'].default_value = 0.8
     glow.inputs['To Max'].default_value = 2.6
-    l.new(glow.outputs['Result'], bsdf_in(b, 'Emission Strength'))
+    # ... et s'illumine au passage de chaque battement
+    pulse = n.new('ShaderNodeMath')
+    pulse.operation = 'MULTIPLY_ADD'
+    l.new(attr('beat').outputs['Fac'], pulse.inputs[0])
+    pulse.inputs[1].default_value = BEAT_GLOW
+    pulse.inputs[2].default_value = 1.0
+    lit = n.new('ShaderNodeMath')
+    lit.operation = 'MULTIPLY'
+    l.new(glow.outputs['Result'], lit.inputs[0])
+    l.new(pulse.outputs[0], lit.inputs[1])
+    l.new(lit.outputs[0], bsdf_in(b, 'Emission Strength'))
 
     bump = n.new('ShaderNodeBump')
     bump.inputs['Strength'].default_value = 0.5
@@ -1166,15 +1217,16 @@ def build_scene():
 
     swirl_angle = 0.0
     for f in range(FRAME_START, FRAME_END + 1):
-        e = extend_at(f)
+        e = extend_at(f) + 0.2 * BEAT_SWELL * beat_at(f, 1.0)      # la pointe avance un peu à chaque battement
         if f > FRAME_START:
             swirl_angle += swirl_speed(f) / FPS
         for name, val in (("Extend", e), ("Spray", spray_at(f)),
-                          ("Swirl Angle", swirl_angle), ("Collapse", collapse_at(f))):
+                          ("Swirl Angle", swirl_angle), ("Collapse", collapse_at(f)),
+                          ("Beat Phase", beat_phase_at(f))):
             sock = getattr(mod.properties.inputs, ids[name])   # API Blender 5.x
             sock.value = val
             sock.keyframe_insert("value", frame=f)
-        for node, val in ((hz['open'], horizon_open_at(f)), (hz['flash'], flash_at(f)),
+        for node, val in ((hz['open'], horizon_open_at(f)), (hz['flash'], flash_at(f) * (1 + 0.3 * BEAT_GLOW * beat_at(f))),
                           (hz['swirl'], swirl_angle * 1.3),
                           (mist_amount, mist_at(f)), (haze_amount, haze_at(f))):
             node.outputs[0].default_value = val
@@ -1182,6 +1234,7 @@ def build_scene():
         inner.location = (0, -PLUME_LEN * 0.45 * max(e, 0.05), 0)
         inner.keyframe_insert("location", frame=f)
         inner.data.energy = (300 + 1500 * min(e, 1.0)) * flash_at(f) * (horizon_open_at(f) > 0)
+        inner.data.energy *= 1 + BEAT_GLOW * beat_at(f, 0.45)
         inner.data.keyframe_insert("energy", frame=f)
     plume.hide_render = False
 
