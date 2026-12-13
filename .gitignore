@@ -10,6 +10,7 @@ __pycache__/
 renders/
 *.mp4
 *.mov
+*.wav
 *.png
 
 # Images de référence tirées de la série : gardées en local, pas dans le dépôt public

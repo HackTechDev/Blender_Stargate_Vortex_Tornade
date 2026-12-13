@@ -10,6 +10,7 @@
 #   -g TYPE       Cycles sur GPU : OPTIX | CUDA | HIP  (défaut : CPU)
 #   -r            reconstruire la scène depuis kawoosh.py avant le rendu
 #   -n            ne pas encoder la vidéo MP4
+#   -S            vidéo sans bande sonore
 #   -G            produire aussi un GIF léger (480 px, 12 i/s), pour le README
 #   -c            reprendre un rendu interrompu, avec ses réglages d'origine :
 #                 le plus récent de renders/, ou celui donné par -o
@@ -40,10 +41,11 @@ ENCODE=1
 GPU=""
 RESUME=0
 GIF=0
+SOUND=1
 
-usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
-while getopts "p:s:e:f:o:g:rncGh" opt; do
+while getopts "p:s:e:f:o:g:rncGSh" opt; do
   case $opt in
     p) PCT=$OPTARG ;;
     s) SAMPLES=$OPTARG ;;
@@ -55,6 +57,7 @@ while getopts "p:s:e:f:o:g:rncGh" opt; do
     n) ENCODE=0 ;;
     c) RESUME=1 ;;
     G) GIF=1 ;;
+    S) SOUND=0 ;;
     h) usage 0 ;;
     *) usage 1 ;;
   esac
@@ -194,8 +197,19 @@ if (( ENCODE || GIF )); then
   FPS=${FPS:-24}
 fi
 if (( ENCODE )); then
+  AUDIO=()
+  if (( SOUND )); then
+    # bande sonore synthétisée, calée sur les mêmes images (voir sound.py)
+    if "$BLENDER" -b "$BLEND" --python-exit-code 1 --python "$HERE/sound.py" -- "$OUT/kawoosh.wav" "$START" "$END" \
+         >"$OUT/sound.log" 2>&1; then
+      AUDIO=(-i "$OUT/kawoosh.wav" -c:a aac -b:a 192k -shortest)
+      echo ">> Son : $OUT/kawoosh.wav"
+    else
+      echo "Échec de la bande sonore, voir $OUT/sound.log : vidéo sans son" >&2
+    fi
+  fi
   ffmpeg -y -loglevel error -framerate "$FPS" -start_number "$START" -i "$OUT/frames/f_%04d.png" \
-    -c:v libx264 -crf 18 -pix_fmt yuv420p -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" "$OUT/kawoosh.mp4"
+    "${AUDIO[@]}" -c:v libx264 -crf 18 -pix_fmt yuv420p -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" "$OUT/kawoosh.mp4"
   echo ">> Vidéo : $OUT/kawoosh.mp4"
 fi
 if (( GIF )); then

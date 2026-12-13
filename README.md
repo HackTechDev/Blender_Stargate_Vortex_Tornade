@@ -55,6 +55,7 @@ export BLENDER=/chemin/vers/blender
 | `-n` | ne pas encoder la vidéo | non |
 | `-c` | reprendre un rendu interrompu, avec ses réglages d'origine | non |
 | `-G` | produire aussi un GIF léger (480 px, 12 i/s) | non |
+| `-S` | vidéo sans bande sonore | avec son |
 | `-h` | aide | |
 
 Pendant le rendu, la progression affiche le temps moyen par image, le temps restant et l'heure
@@ -87,6 +88,29 @@ Pour construire la scène sans rendu :
 
 ```bash
 blender -b --python kawoosh.py
+```
+
+## Bande sonore
+
+La vidéo MP4 inclut une bande sonore **entièrement synthétisée** par `sound.py` : aucun fichier
+audio externe, donc aucun problème de droits. Elle suit le minutage de `vortex/timing.py`, et les
+grésillements suivent un à un les arcs électriques de la scène.
+
+| Moment | Son |
+|---|---|
+| Formation de l'horizon | souffle qui monte |
+| Ouverture (flash) | « boum » grave et déferlante |
+| Tornade | grondement et clapotis, plus aigus quand le tourbillon accélère |
+| Battements, s'ils sont activés | coups sourds « poum-poum » |
+| Arcs électriques | claquement et grésillement pour chaque arc |
+| Aspiration | souffle aspiré qui accélère, puis « gloup » |
+| Retour du vortex | choc, puis grondement qui suit le creux de l'horizon |
+| Horizon calme | léger scintillement d'eau qui s'éteint |
+
+Pour écouter le son seul, sans rendu (quelques secondes) :
+
+```bash
+blender -b kawoosh.blend --python sound.py -- kawoosh.wav
 ```
 
 ## Vérifications
@@ -183,6 +207,7 @@ Pour retrouver la caméra animée : `CAM_ANGLE` 7.6, `CAM_DIST` 21.2, `CAM_ORBIT
 | `vortex/scene.py` | assemblage de la scène et animation |
 | `vortex/utils.py` | petits utilitaires Blender |
 | `render.sh` | rendu de l'animation et encodage MP4 |
+| `sound.py` | bande sonore synthétisée |
 | `check.sh`, `check.py` | vérifications automatiques, sans rendu |
 | `render_mini.sh` | aperçu rapide en toute petite résolution |
 | `LICENSE` | licence MIT |

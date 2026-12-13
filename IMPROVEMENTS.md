@@ -78,7 +78,7 @@ Les plus rentables sont regroupées à la fin.
 
 ## Son
 
-15. **Bande sonore**
+15. **Bande sonore** — *fait*
     Grondement au jaillissement, battements sourds, crépitements, aspiration. `ffmpeg` peut
     ajouter une piste audio à la vidéo dans `render.sh`. Il faut trouver ou créer les sons, avec
     des droits compatibles avec un dépôt public.
