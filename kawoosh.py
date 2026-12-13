@@ -388,9 +388,9 @@ def build_arc_source():
                 break
         return pts
 
-    def on_plume(a0, z0):
+    def on_plume(a0, z0, stretch=1.0):
         def f(x, y):                        # x : le long de la circonférence, y : le long de l'axe
-            z = min(max(z0 + y, 0.05), PLUME_LEN * 0.93)
+            z = min(max(z0 + y * stretch, 0.05), PLUME_LEN * 0.93)
             t = min(z / GATE_PINCH_LEN, 1.0)
             pinch = GATE_PINCH + (1 - GATE_PINCH) * t * t * (3 - 2 * t)
             r = plume_profile(z / PLUME_LEN)
@@ -408,7 +408,7 @@ def build_arc_source():
             return (r * math.cos(a), r * math.sin(a), 0.1), (0.0, 0.0, 1.0)
         return f
 
-    def add_line(pts, surf, on, off, w0, w1, lift, fix):
+    def add_line(pts, surf, on, off, w0, w1, lift, fix, whip=False):
         n = len(pts) - 1
         for i, p in enumerate(pts):
             t = i / n
@@ -417,21 +417,41 @@ def build_arc_source():
                 edges.append((len(verts) - 1, len(verts)))
             verts.append(co)
             normals.extend(no)
-            for k, v in zip(names, (on, off, 0.07 + lift * math.sin(math.pi * t),
+            rise = t ** 1.5 if whip else math.sin(math.pi * t)   # fouet : le bout est projeté
+            for k, v in zip(names, (on, off, 0.07 + lift * rise,
                                     w0 + (w1 - w0) * t, fix)):
                 data[k].append(v)
 
-    def add_arc(surf, length, heading, on, lift, fix):
+    def add_arc(surf, length, heading, on, lift, fix, whip=False):
         off = on + rng.choice((2, 2, 3, 4))
         end = (length * math.cos(heading), length * math.sin(heading))
         main = zigzag((0.0, 0.0), end, 0.16)
-        add_line(main, surf, on, off, 1.0, 0.35, lift, fix)
+        add_line(main, surf, on, off, 1.0, 0.35, lift, fix, whip)
         for _ in range(rng.choice((0, 1, 1, 2, 3))):      # ramifications, plus fines
             s = main[rng.randrange(len(main) // 5, max(len(main) * 4 // 5, 1 + len(main) // 5))]
             h = heading + rng.choice((-1, 1)) * rng.uniform(0.4, 1.1)
             d = length * rng.uniform(0.2, 0.5)
             add_line(zigzag(s, (s[0] + d * math.cos(h), s[1] + d * math.sin(h)), 0.18),
                      surf, on, off, 0.55, 0.15, 0.0, fix)
+
+    def suction_arc(f, a0):
+        """Pendant l'aspiration, le corps de la tornade est comprimé contre la Porte : l'arc est
+        placé sur la partie encore visible, étiré pour compenser la compression, et fouette
+        vers l'extérieur."""
+        e = extend_at(f)
+        shift = (1 - e) * PLUME_LEN
+        head = PLUME_LEN * HEAD_START
+        body_end = max(head - shift, 0.0)
+        visible = e * PLUME_LEN
+        if visible < 0.8:
+            return
+        nz = rng.uniform(0.3, visible - 0.4)          # hauteur réelle visée, depuis la Porte
+        if nz > body_end:                             # dans la tête, qui recule d'un bloc
+            z0, stretch = nz + shift, 1.0
+        else:                                         # dans le corps, comprimé
+            z0, stretch = nz / body_end * head, min(head / body_end, 4.0)
+        add_arc(on_plume(a0, z0, stretch), rng.uniform(0.6, 1.6), rng.uniform(0, 2 * math.pi), f,
+                rng.uniform(0.4, 1.2), 0.0, whip=True)
 
     for f in range(FRAME_START, FRAME_END + 1):
         # crépitement irrégulier : des salves séparées par des accalmies
@@ -443,6 +463,8 @@ def build_arc_source():
                 if ring:
                     add_arc(on_ring(a0), rng.uniform(0.5, 1.3), math.pi / 2 + rng.uniform(-1.2, 1.2),
                             f, 0.15, 1.0)
+                elif f > T_HOLD:
+                    suction_arc(f, a0)
                 else:
                     add_arc(on_plume(a0, PLUME_LEN * rng.uniform(0.08, 0.88)), rng.uniform(0.6, 2.2),
                             rng.uniform(0, 2 * math.pi), f, rng.choice((0.0, 0.0, 0.15, 0.4)), 0.0)

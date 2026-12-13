@@ -45,7 +45,7 @@ Les plus rentables sont regroupées à la fin.
    L'horizon redevient une surface d'eau calme qui ondule doucement, comme dans la série.
    Effort moyen, impact fort sur la fin.
 
-9. **Arcs pendant l'aspiration**
+9. **Arcs pendant l'aspiration** — *fait*
    Les arcs se resserrent beaucoup près de la Porte pendant que la tornade rentre. Il faudrait
    les répartir mieux, ou les faire « fouetter » vers l'extérieur.
    Effort faible.
