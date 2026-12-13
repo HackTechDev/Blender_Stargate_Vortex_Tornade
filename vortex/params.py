@@ -38,14 +38,14 @@ BEAT_GLOW = 0.9                             # surcroît de lumière à chaque ba
 BEAT_DELAY = 0.25                           # retard de l'onde à la pointe (fraction de battement)
 BEAT_COUNT = max(1, int((T_HOLD - T_SETTLE) / (BEAT_SECONDS * FPS) + 1e-6))   # nombre entier de battements
 BEAT_FRAMES = (T_HOLD - T_SETTLE) / BEAT_COUNT   # durée réelle : le dernier finit à l'aspiration
-# caméra : plan fixe tant que CAM_ORBIT, CAM_RECOIL, CAM_SHAKE, CAM_BEAT et CAM_PULL sont à 0
-CAM_ANGLE = 42.6                            # angle de départ autour du vortex (degrés ; 0 = profil, 90 = face)
-CAM_DIST = 18.0                             # distance de la caméra au milieu du vortex (m)
-CAM_ORBIT = 0.0                             # orbite du maintien à la fin de l'aspiration (degrés, vers la face ; 0 = aucune)
-CAM_RECOIL = 0.0                            # recul sous le souffle du jaillissement (m ; 0 = aucun)
-CAM_SHAKE = 0.0                            # force des secousses (0 = aucune)
-CAM_BEAT = 0.0                            # à-coup de zoom à chaque battement (0 = aucun)
-CAM_PULL = 0.0                              # attraction vers la Porte à l'aspiration (0 = aucune)
+# caméra : animée ; plan fixe si CAM_ORBIT, CAM_RECOIL, CAM_SHAKE, CAM_BEAT et CAM_PULL sont à 0
+CAM_ANGLE = 7.6                             # angle de départ autour du vortex (degrés ; 0 = profil, 90 = face)
+CAM_DIST = 21.2                             # distance de la caméra au milieu du vortex (m)
+CAM_ORBIT = 35.0                            # orbite du maintien à la fin de l'aspiration (degrés, vers la face ; 0 = aucune)
+CAM_RECOIL = 1.6                            # recul sous le souffle du jaillissement (m ; 0 = aucun)
+CAM_SHAKE = 1.0                             # force des secousses (0 = aucune)
+CAM_BEAT = 0.03                             # à-coup de zoom à chaque battement (0 = aucun)
+CAM_PULL = 1.0                              # attraction vers la Porte à l'aspiration (0 = aucune)
 CAM_END_DIST = 14.0                         # distance finale à la Porte (m), si CAM_PULL = 1
 BLOOM_STRENGTH = 0.6                        # intensité de la lueur (0 = aucune)
 BLOOM_THRESHOLD = 1.5                       # luminosité à partir de laquelle une zone rayonne

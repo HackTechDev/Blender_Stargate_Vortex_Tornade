@@ -9,7 +9,7 @@ Geometry Nodes : aucun modèle ni texture externe, aucune simulation à précalc
 - Une seule impulsion d'environ 3 s ; en option, pulsation de la tornade déployée, comme un cœur qui bat
 - Crépitements électriques sur le vortex et l'anneau
 - Aspiration du vortex, qui rentre en cône comme dans la série, puis dissipation de la brume
-- Plan fixe de trois quarts ; en option, caméra qui réagit à l'action : secousses, recul, orbite, attraction vers la Porte
+- Caméra qui réagit à l'action : secousses, recul, orbite, à-coups de zoom, attraction vers la Porte
 - Lueur (*bloom*) autour du flash, de l'horizon et des arcs
 - Retour du vortex : l'horizon se creuse vers l'arrière de la Porte, revient une fois vers l'avant,
   puis redevient plat ; seules restent les ondes à sa surface
@@ -160,17 +160,17 @@ Pour changer le rythme : `FORM_SECONDS` (1, formation), `EMERGE_SECONDS` (3, jai
 
 ### Caméra
 
-Par défaut, la caméra est fixe. Avec la caméra animée, en option (voir « Réglages ») :
-
-| Moments | Caméra animée |
+| Moments | Caméra |
 |---|---|
-| 1 et 2 | immobile, secousse au flash |
-| 3 | recule sous le souffle et vibre |
+| 1 et 2 | immobile, de trois quarts ; secousse au flash |
+| 3 | recule de 1,6 m sous le souffle et vibre |
 | 4 | se calme |
-| 5 | commence son orbite vers la face |
-| 6 | termine son orbite, attirée vers la Porte en accélérant |
-| 7 à 10 | arrêt net, léger rebond, puis plan fixe |
-| 11 | plan fixe |
+| 5 | revient doucement, puis orbite lentement vers la face ; léger à-coup de zoom à chaque battement |
+| 6 | termine son orbite (35° au total), puis est attirée vers la Porte en accélérant |
+| 7 à 10 | arrêt net à 14 m de la Porte, léger rebond |
+| 11 | plan fixe sur l'horizon ouvert |
+
+Pour un plan fixe, mettre à 0 `CAM_ORBIT`, `CAM_RECOIL`, `CAM_SHAKE`, `CAM_BEAT` et `CAM_PULL`.
 
 ## Réglages
 
@@ -194,13 +194,13 @@ Les principaux paramètres sont dans `vortex/params.py`.
 | `ARC_WIDTH` | 0.009 | épaisseur des arcs (m) |
 | `GATE_HUM` | 1.0 | volume du bourdonnement de la Porte ouverte, à la fin (0 = aucun) |
 | `SEED` | 0 | graine de tout l'aléatoire : un autre entier donne une autre prise |
-| `CAM_ANGLE` | 42.6 | angle de départ de la caméra (degrés ; 0 = profil, 90 = face) |
-| `CAM_DIST` | 18.0 | distance de la caméra au milieu du vortex (m) |
-| `CAM_ORBIT` | 0.0 | orbite du maintien à la fin de l'aspiration (degrés, 0 = aucune) |
-| `CAM_RECOIL` | 0.0 | recul au jaillissement (m, 0 = aucun) |
-| `CAM_SHAKE` | 0.0 | force des secousses (0 = aucune) |
-| `CAM_BEAT` | 0.0 | à-coup de zoom à chaque battement (0 = aucun) |
-| `CAM_PULL` | 0.0 | attraction vers la Porte à l'aspiration (0 = aucune) |
+| `CAM_ANGLE` | 7.6 | angle de départ de la caméra (degrés ; 0 = profil, 90 = face) |
+| `CAM_DIST` | 21.2 | distance de la caméra au milieu du vortex (m) |
+| `CAM_ORBIT` | 35.0 | orbite du maintien à la fin de l'aspiration (degrés, 0 = aucune) |
+| `CAM_RECOIL` | 1.6 | recul au jaillissement (m, 0 = aucun) |
+| `CAM_SHAKE` | 1.0 | force des secousses (0 = aucune) |
+| `CAM_BEAT` | 0.03 | à-coup de zoom à chaque battement (0 = aucun) |
+| `CAM_PULL` | 1.0 | attraction vers la Porte à l'aspiration (0 = aucune) |
 | `CAM_END_DIST` | 14.0 | distance finale à la Porte (m), si `CAM_PULL` vaut 1 |
 | `BLOOM_STRENGTH` | 0.6 | intensité de la lueur (0 = aucune) |
 | `BLOOM_THRESHOLD` | 1.5 | luminosité à partir de laquelle une zone rayonne |
@@ -219,8 +219,8 @@ Les battements s'étirent pour remplir exactement `HOLD_SECONDS` : avec 11 s, il
 chacun. Pour une impulsion unique et brève (6,4 s au total) : `FORM_SECONDS` 0.42, `HOLD_SECONDS` 0.5,
 `OPEN_SECONDS` 1.0, et `BEAT_SWELL`, `BEAT_GLOW`, `BEAT_RIPPLE`, `BEAT_SPRAY` à 0.
 
-Pour retrouver la caméra animée : `CAM_ANGLE` 7.6, `CAM_DIST` 21.2, `CAM_ORBIT` 35.0, `CAM_RECOIL` 1.6,
-`CAM_SHAKE` 1.0 et `CAM_PULL` 1.0.
+Pour le plan fixe de trois quarts de la version courte : `CAM_ANGLE` 42.6, `CAM_DIST` 18.0, et
+`CAM_ORBIT`, `CAM_RECOIL`, `CAM_SHAKE`, `CAM_BEAT`, `CAM_PULL` à 0.
 
 ## Fichiers
 
