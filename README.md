@@ -43,7 +43,7 @@ export BLENDER=/chemin/vers/blender
 
 ## Options de rendu
 
-`render_mini.sh` appelle `render.sh` avec `-p 10 -s 4` ; les mêmes options sont acceptées par les deux.
+`render_mini.sh` appelle `render.sh` avec `-p 10 -s 4 -q` ; les mêmes options sont acceptées par les deux.
 
 | Option | Effet | Défaut (`render.sh`) |
 |---|---|---|
@@ -58,6 +58,7 @@ export BLENDER=/chemin/vers/blender
 | `-c` | reprendre un rendu interrompu, avec ses réglages d'origine | non |
 | `-G` | produire aussi un GIF léger (480 px, 12 i/s) | non |
 | `-S` | ajouter la bande sonore à la vidéo | vidéo muette |
+| `-q` | rendu rapide : sans flou de mouvement ni ombres des lampes des arcs (environ 40 % plus rapide) | non ; oui pour `render_mini.sh` |
 | `-h` | aide | |
 
 Pendant le rendu, la progression affiche le temps moyen par image, le temps restant et l'heure

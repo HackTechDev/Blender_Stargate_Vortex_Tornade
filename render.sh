@@ -12,6 +12,8 @@
 #   -n            ne pas encoder la vidéo MP4
 #   -S            ajouter la bande sonore à la vidéo (par défaut : vidéo muette)
 #   -G            produire aussi un GIF léger (480 px, 12 i/s), pour le README
+#   -q            rendu rapide : sans flou de mouvement ni ombres des lampes des arcs
+#                 (environ 40 % plus rapide sur une image chargée)
 #   -c            reprendre un rendu interrompu, avec ses réglages d'origine :
 #                 le plus récent de renders/, ou celui donné par -o
 #   -h            aide
@@ -42,10 +44,11 @@ GPU=""
 RESUME=0
 GIF=0
 SOUND=0
+FAST=0
 
 usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
-while getopts "p:s:e:f:o:g:rncGSh" opt; do
+while getopts "p:s:e:f:o:g:rncGSqh" opt; do
   case $opt in
     p) PCT=$OPTARG ;;
     s) SAMPLES=$OPTARG ;;
@@ -58,6 +61,7 @@ while getopts "p:s:e:f:o:g:rncGSh" opt; do
     c) RESUME=1 ;;
     G) GIF=1 ;;
     S) SOUND=1 ;;
+    q) FAST=1 ;;
     h) usage 0 ;;
     *) usage 1 ;;
   esac
@@ -110,7 +114,7 @@ fi
 START=${BASH_REMATCH[1]}; END=${BASH_REMATCH[2]}
 (( START <= END )) || { echo "Plage invalide : $FRAMES" >&2; exit 1; }
 # réglages du rendu, pour pouvoir le reprendre avec -c
-printf 'PCT=%s\nSAMPLES=%s\nENGINE=%s\nFRAMES=%s\nGPU=%s\n' "$PCT" "$SAMPLES" "$ENGINE" "$FRAMES" "$GPU" >"$OUT/reglages.env"
+printf 'PCT=%s\nSAMPLES=%s\nENGINE=%s\nFRAMES=%s\nGPU=%s\nFAST=%s\n' "$PCT" "$SAMPLES" "$ENGINE" "$FRAMES" "$GPU" "$FAST" >"$OUT/reglages.env"
 
 # --- rendu ------------------------------------------------------------------
 TOTAL=$(( END - START + 1 ))
@@ -118,7 +122,7 @@ DONE=0
 for (( f = START; f <= END; f++ )); do
   [[ -f "$OUT/frames/$(printf 'f_%04d.png' "$f")" ]] && DONE=$(( DONE + 1 ))
 done
-echo ">> Rendu $ENGINE, $PCT %, $SAMPLES échantillons, images $START-$END ($TOTAL)"
+echo ">> Rendu $ENGINE, $PCT %, $SAMPLES échantillons, images $START-$END ($TOTAL)$( (( FAST )) && echo ', rapide')"
 (( DONE )) && echo ">> $DONE images déjà rendues, conservées"
 echo ">> Sortie : $OUT"
 
@@ -131,6 +135,12 @@ s.render.image_settings.file_format = 'PNG'
 s.render.filepath = r'$OUT/frames/f_'
 s.render.use_overwrite = False       # ne pas recalculer les images déjà présentes
 s.render.use_placeholder = False
+if $FAST:
+    # rendu rapide : les deux postes les plus coûteux d'après les mesures
+    s.render.use_motion_blur = False
+    for name in ('ArcLight1', 'ArcLight2'):
+        if name in bpy.data.objects:
+            bpy.data.objects[name].data.use_shadow = False
 if '$ENGINE' == 'cycles':
     s.render.engine = 'CYCLES'
     s.cycles.samples = $SAMPLES
