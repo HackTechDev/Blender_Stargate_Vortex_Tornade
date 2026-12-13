@@ -68,7 +68,7 @@ SLAM_RIPPLE = 2.0                           # onde quand le vortex rentre dans l
 WAVE_SPEED = 5.0                            # vitesse des ondes sur l'horizon (m/s)
 ARC_RATE = 1.0                              # quantité de crépitements électriques (0 = aucun)
 ARC_WIDTH = 0.009                           # rayon du cœur des arcs (m)
-ARC_SEED = 5                                # graine : change la disposition des arcs
+SEED = 0                                    # graine de tout l'aléatoire : change d'entier pour une autre prise
 FRAME_START = 1
 FRAME_END = T_GONE + round(1.5 * FPS)       # 1,5 s : la brume se dissipe devant l'horizon
 
@@ -276,7 +276,7 @@ def camera_at(f):
 def shake_noise(f, axis):
     """Tremblement pseudo-aléatoire mais reproductible, entre -1 et 1."""
     t = f / FPS
-    return sum(k * math.sin(2 * math.pi * hz * t + 2.4 * axis * (i + 1) + i)
+    return sum(k * math.sin(2 * math.pi * hz * t + 2.4 * axis * (i + 1) + i + 0.9 * SEED * (axis + 1))
                for i, (hz, k) in enumerate(((2.7, 0.35), (4.9, 0.4), (7.3, 0.25))))
 
 
@@ -368,7 +368,7 @@ def build_arc_source():
     """Tracés des arcs électriques : lignes brisées ramifiées posées sur le vortex au repos.
     Chaque arc vit quelques images ('arc_on' <= image < 'arc_off') ; Geometry Nodes ne garde
     que les arcs actifs et les déforme comme la surface du vortex."""
-    rng = random.Random(ARC_SEED)
+    rng = random.Random(5 + 7919 * SEED)
     verts, edges = [], []
     names = ('arc_on', 'arc_off', 'arc_lift', 'arc_w', 'arc_fix')
     data = {k: [] for k in names}
@@ -550,7 +550,8 @@ def build_plume_gn(material, spray_material, mist_material, arc_source, arc_mate
     L.new(sep.outputs['Y'], flow.inputs['Y'])
     L.new(math_node('SUBTRACT', new_z,
                     math_node('MULTIPLY', gi.outputs['Extend'], PLUME_LEN)), flow.inputs['Z'])
-    cells = math_node('MULTIPLY', tim.outputs['Seconds'], gi.outputs['Boil Speed'])
+    # SEED décale le temps des bruits : autres lobes, même vitesse de bouillonnement
+    cells = math_node('ADD', math_node('MULTIPLY', tim.outputs['Seconds'], gi.outputs['Boil Speed']), 17.3 * SEED)
 
     # distorsion du domaine : casse la régularité des cellules
     warp = N.new('ShaderNodeTexNoise')
@@ -705,7 +706,7 @@ def build_plume_gn(material, spray_material, mist_material, arc_source, arc_mate
     sway_amp.inputs['From Max'].default_value = PLUME_LEN * 0.7
     sway_amp.inputs['To Max'].default_value = SWAY
     sway_ph = math_node('SUBTRACT', math_node('MULTIPLY', new_z, 0.7),
-                        math_node('MULTIPLY', tim.outputs['Seconds'], 2.2))
+                        math_node('ADD', math_node('MULTIPLY', tim.outputs['Seconds'], 2.2), 1.7 * SEED))
     sway = N.new('ShaderNodeCombineXYZ')
     L.new(math_node('MULTIPLY', math_node('SINE', sway_ph), sway_amp.outputs['Result']), sway.inputs['X'])
     L.new(math_node('MULTIPLY', math_node('COSINE', sway_ph), sway_amp.outputs['Result']), sway.inputs['Y'])
@@ -779,7 +780,7 @@ def build_plume_gn(material, spray_material, mist_material, arc_source, arc_mate
         dist.distribute_method = 'RANDOM'
         L.new(gi.outputs['Geometry'], dist.inputs['Mesh'])
         dist.inputs['Density'].default_value = density
-        dist.inputs['Seed'].default_value = seed
+        dist.inputs['Seed'].default_value = seed + 100 * SEED
         st_n = N.new('GeometryNodeStoreNamedAttribute')
         st_n.data_type = 'FLOAT_VECTOR'
         st_n.inputs['Name'].default_value = 'sp_n'
@@ -787,7 +788,7 @@ def build_plume_gn(material, spray_material, mist_material, arc_source, arc_mate
         L.new(dist.outputs['Normal'], st_n.inputs['Value'])
         rnd = N.new('FunctionNodeRandomValue')
         rnd.data_type = 'FLOAT_VECTOR'
-        rnd.inputs['Seed'].default_value = seed + 7
+        rnd.inputs['Seed'].default_value = seed + 7 + 100 * SEED
         st_r = N.new('GeometryNodeStoreNamedAttribute')
         st_r.data_type = 'FLOAT_VECTOR'
         st_r.inputs['Name'].default_value = 'sp_r'
@@ -813,7 +814,7 @@ def build_plume_gn(material, spray_material, mist_material, arc_source, arc_mate
         cl = N.new('ShaderNodeTexNoise')
         cl.noise_dimensions = '4D'
         L.new(pos.outputs['Position'], cl.inputs['Vector'])
-        L.new(math_node('MULTIPLY', tim.outputs['Seconds'], 0.8), cl.inputs['W'])
+        L.new(math_node('ADD', math_node('MULTIPLY', tim.outputs['Seconds'], 0.8), 5.1 * SEED), cl.inputs['W'])
         cl.inputs['Scale'].default_value = 0.35
         cl.inputs['Detail'].default_value = 1.0
         drop = math_node('MAXIMUM', math_node('GREATER_THAN', rs.outputs['X'], gi.outputs['Spray']),
@@ -888,7 +889,7 @@ def build_plume_gn(material, spray_material, mist_material, arc_source, arc_mate
     mdist.distribute_method = 'RANDOM'
     L.new(gi.outputs['Geometry'], mdist.inputs['Mesh'])
     mdist.inputs['Density'].default_value = 14.0
-    mdist.inputs['Seed'].default_value = 41
+    mdist.inputs['Seed'].default_value = 41 + 100 * SEED
     mst_n = N.new('GeometryNodeStoreNamedAttribute')
     mst_n.data_type = 'FLOAT_VECTOR'
     mst_n.inputs['Name'].default_value = 'mi_n'
@@ -896,7 +897,7 @@ def build_plume_gn(material, spray_material, mist_material, arc_source, arc_mate
     L.new(mdist.outputs['Normal'], mst_n.inputs['Value'])
     mrnd = N.new('FunctionNodeRandomValue')
     mrnd.data_type = 'FLOAT_VECTOR'
-    mrnd.inputs['Seed'].default_value = 43
+    mrnd.inputs['Seed'].default_value = 43 + 100 * SEED
     mst_r = N.new('GeometryNodeStoreNamedAttribute')
     mst_r.data_type = 'FLOAT_VECTOR'
     mst_r.inputs['Name'].default_value = 'mi_r'
@@ -960,7 +961,7 @@ def build_plume_gn(material, spray_material, mist_material, arc_source, arc_mate
     jit = N.new('ShaderNodeTexNoise')
     jit.noise_dimensions = '4D'
     L.new(pos.outputs['Position'], jit.inputs['Vector'])
-    L.new(math_node('MULTIPLY', frame, 3.7), jit.inputs['W'])
+    L.new(math_node('ADD', math_node('MULTIPLY', frame, 3.7), 31.0 * SEED), jit.inputs['W'])
     jit.inputs['Scale'].default_value = 3.0
     jit.inputs['Detail'].default_value = 3.0
     jc = N.new('ShaderNodeVectorMath')
@@ -1082,7 +1083,7 @@ def build_horizon():
     tex.inputs['Scale'].default_value = 1.4
     tex.inputs['Detail'].default_value = 4
     drv = tex.inputs['W'].driver_add('default_value').driver
-    drv.expression = 'frame/24*0.6'
+    drv.expression = 'frame/24*0.6 + %g' % (13.1 * SEED)
     l.new(rot.outputs['Vector'], tex.inputs['Vector'])
 
     ramp = n.new('ShaderNodeMapRange')
@@ -1275,7 +1276,7 @@ def mist_material(name, density_scale, noise_scale, radial=None, grid=None):
     tex.noise_dimensions = '4D'
     tex.inputs['Scale'].default_value = noise_scale
     tex.inputs['Detail'].default_value = 4
-    tex.inputs['W'].driver_add('default_value').driver.expression = 'frame/24*0.5'
+    tex.inputs['W'].driver_add('default_value').driver.expression = 'frame/24*0.5 + %g' % (7.7 * SEED)
     l.new(coord.outputs['Object'], tex.inputs['Vector'])
     mr = n.new('ShaderNodeMapRange')
     mr.clamp = True

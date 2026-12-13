@@ -94,7 +94,7 @@ Les principaux paramètres sont en haut de `kawoosh.py`.
 | `BEAT_GLOW` | 0.9 | surcroît de lumière à chaque battement |
 | `ARC_RATE` | 1.0 | quantité d'arcs électriques (0 = aucun) |
 | `ARC_WIDTH` | 0.009 | épaisseur des arcs (m) |
-| `ARC_SEED` | 5 | disposition des arcs |
+| `SEED` | 0 | graine de tout l'aléatoire : un autre entier donne une autre prise |
 | `CAM_ORBIT` | 35.0 | orbite à taille maximale (degrés) |
 | `CAM_RECOIL` | 1.6 | recul au jaillissement (m) |
 | `CAM_SHAKE` | 1.0 | force des secousses |

@@ -55,7 +55,7 @@ Les plus rentables sont regroupées à la fin.
     Porte. À comparer avec `reference/profil_1m08_images_40-76.png`.
     Effort moyen.
 
-11. **Variations**
+11. **Variations** — *fait*
     Une graine unique (`SEED`) pour tout l'aléatoire : lobes, embruns, arcs, secousses. On
     obtiendrait facilement plusieurs prises différentes.
     Effort faible.
