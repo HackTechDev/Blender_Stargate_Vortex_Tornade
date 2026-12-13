@@ -10,6 +10,7 @@ Geometry Nodes : aucun modèle ni texture externe, aucune simulation à précalc
 - Crépitements électriques sur le vortex et l'anneau
 - Aspiration du vortex, puis dissipation de la brume
 - Caméra qui réagit à l'action : secousses, orbite, attraction vers la Porte
+- Lueur (*bloom*) autour du flash, de l'horizon et des arcs
 
 ## Prérequis
 
@@ -98,6 +99,9 @@ Les principaux paramètres sont en haut de `kawoosh.py`.
 | `CAM_BEAT` | 0.03 | à-coup de zoom à chaque battement |
 | `CAM_PULL` | 1.0 | attraction vers la Porte à l'aspiration |
 | `CAM_END_DIST` | 14.0 | distance finale à la Porte (m) |
+| `BLOOM_STRENGTH` | 0.6 | intensité de la lueur (0 = aucune) |
+| `BLOOM_THRESHOLD` | 1.5 | luminosité à partir de laquelle une zone rayonne |
+| `BLOOM_SIZE` | 0.65 | étendue du halo (0 à 1) |
 
 Les battements s'étirent pour remplir exactement `HOLD_SECONDS` : avec 10 s, il y en a 6, de 1,67 s chacun.
 

@@ -56,6 +56,9 @@ CAM_SHAKE = 1.0                             # force des secousses (0 = aucune)
 CAM_BEAT = 0.03                             # à-coup de zoom à chaque battement (0 = aucun)
 CAM_PULL = 1.0                              # attraction vers la Porte à l'aspiration (0 = aucune)
 CAM_END_DIST = 14.0                         # distance finale à la Porte (m)
+BLOOM_STRENGTH = 0.6                        # intensité de la lueur (0 = aucune)
+BLOOM_THRESHOLD = 1.5                       # luminosité à partir de laquelle une zone rayonne
+BLOOM_SIZE = 0.65                           # étendue de la lueur (0 à 1)
 ARC_RATE = 1.0                              # quantité de crépitements électriques (0 = aucun)
 ARC_WIDTH = 0.009                           # rayon du cœur des arcs (m)
 ARC_SEED = 5                                # graine : change la disposition des arcs
@@ -1250,6 +1253,33 @@ def build_haze():
     return amount
 
 
+# ---------------------------------------------------------------- compositeur
+def add_bloom(ng, image):
+    """Ajoute la lueur (Glare en mode Bloom) derrière la prise 'image' ; renvoie l'image finale."""
+    g = ng.nodes.new('CompositorNodeGlare')
+    ng.links.new(image, g.inputs['Image'])
+    g.inputs['Type'].default_value = 'Bloom'
+    g.inputs['Quality'].default_value = 'High'
+    g.inputs['Threshold'].default_value = BLOOM_THRESHOLD
+    g.inputs['Smoothness'].default_value = 0.5      # entrée progressive : pas de lueur qui « clignote »
+    g.inputs['Strength'].default_value = BLOOM_STRENGTH
+    g.inputs['Size'].default_value = BLOOM_SIZE
+    return g.outputs['Image']
+
+
+def build_compositor(scn):
+    """Compositeur : image rendue + lueur sur les zones très lumineuses (arcs, flash, horizon)."""
+    if BLOOM_STRENGTH <= 0:
+        return
+    ng = bpy.data.node_groups.new("Compositing", 'CompositorNodeTree')
+    ng.interface.new_socket("Image", in_out='OUTPUT', socket_type='NodeSocketColor')
+    rl = ng.nodes.new('CompositorNodeRLayers')
+    out = ng.nodes.new('NodeGroupOutput')
+    ng.links.new(add_bloom(ng, rl.outputs['Image']), out.inputs[0])
+    scn.compositing_node_group = ng
+    scn.render.use_compositing = True
+
+
 # ---------------------------------------------------------------- scène
 def build_scene():
     reset_scene()
@@ -1352,6 +1382,7 @@ def build_scene():
     scn.render.resolution_x, scn.render.resolution_y = 1920, 1080
     scn.view_settings.view_transform = 'AgX'
     scn.view_settings.look = 'AgX - Medium High Contrast' if hasattr(scn.view_settings, 'look') else 'None'
+    build_compositor(scn)
     scn.frame_set(T_SETTLE)
     return scn
 
