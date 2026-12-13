@@ -71,12 +71,12 @@ sont regroupées à la fin.
     déjà la place à une partie de cette séquence.
 
 13. **Une salle autour**
-    Le décor est un sol infini sur fond noir : sa ligne d'horizon se voit nettement pendant
-    l'orbite. Une rampe, des murs ou une simple brume de fond donneraient de l'échelle.
+    La Porte flotte sur fond noir, sans sol ni murs. Une rampe, des murs ou une simple brume
+    de fond donneraient de l'échelle.
     Effort moyen à élevé.
 
 14. **L'horizon éclaire la salle**
-    Des reflets d'eau qui dansent sur le sol et l'anneau (texture animée projetée par une lampe),
+    Des reflets d'eau qui dansent sur l'anneau et, avec une salle, sur le sol (texture animée projetée par une lampe),
     surtout pendant l'horizon ouvert à la fin.
     Effort moyen, impact fort.
 

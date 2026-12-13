@@ -9,7 +9,7 @@ from .timing import (
     membrane_at, mist_at, spray_at, swirl_speed, wave_events, waves_at,
 )
 from .camera import camera_at, shake_noise
-from .utils import look_at, look_quat, new_mat, reset_scene
+from .utils import look_at, look_quat, reset_scene
 from .plume import build_plume_gn, build_plume_mesh
 from .arcs import arc_materials, build_arc_source
 from .arclight import build_arc_lights
@@ -75,15 +75,6 @@ def build_scene():
         inner.data.energy *= 1 + BEAT_GLOW * beat_at(f, 0.45)
         inner.data.keyframe_insert("energy", frame=f)
     plume.hide_render = False
-
-    # sol
-    bpy.ops.mesh.primitive_plane_add(size=400, location=(0, -6, -4.3))
-    floor = bpy.context.active_object
-    floor.name = "Floor"
-    m, n, l = new_mat("Floor")
-    n['Principled BSDF'].inputs['Base Color'].default_value = (0.05, 0.05, 0.055, 1)
-    n['Principled BSDF'].inputs['Roughness'].default_value = 0.35
-    floor.data.materials.append(m)
 
     # lumières d'ambiance
     bpy.ops.object.light_add(type='AREA', location=(-8, -10, 9))
