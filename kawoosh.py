@@ -44,6 +44,8 @@ T_HOLD = T_SETTLE + round(HOLD_SECONDS * FPS)  # fin du maintien
 T_GONE = T_HOLD + 30                        # totalement rentré
 PLUME_WIDTH = 1.0                           # largeur du vortex déployé (fraction du profil)
 SWIRL_TWIST = -0.28                         # torsion (rad/m) ; < 0 : les spires filent vers la pointe
+CONE_BASE = 0.9                             # retrait : rayon du cône au ras de la Porte (fraction de l'anneau)
+CONE_SHAPE = 0.6                            # retrait : < 1 dôme arrondi, 1 cône droit, > 1 pointe effilée
 BEAT_SECONDS = 1.5                          # durée minimale d'un battement (allongée pour remplir le maintien)
 BEAT_SWELL = 0.13                           # gonflement du rayon à chaque battement (0 = aucun)
 BEAT_GLOW = 0.9                             # surcroît de lumière à chaque battement
@@ -658,11 +660,17 @@ def build_plume_gn(material, spray_material, mist_material, arc_source, arc_mate
     pinch.inputs['From Max'].default_value = GATE_PINCH_LEN
     pinch.inputs['To Min'].default_value = GATE_PINCH
     pinch.inputs['To Max'].default_value = 1.0
-    # largeur : s'amincit pendant le retrait (Collapse), w = Width·(1-c) + 0.75·c
+    # retrait (Collapse) : la tornade prend la forme d'un cône, large au ras de la Porte et
+    # effilé vers la pointe, comme dans la référence. rayon = CONE_BASE·R·(1 - z/longueur)^CONE_SHAPE
     c = gi.outputs['Collapse']
-    wf = math_node('ADD', math_node('MULTIPLY', gi.outputs['Width'], math_node('SUBTRACT', 1.0, c)),
-                   math_node('MULTIPLY', c, 0.75))
-    radial = math_node('MULTIPLY', pinch.outputs['Result'], wf)
+    full = math_node('MULTIPLY', pinch.outputs['Result'], gi.outputs['Width'])
+    rest_r = math_node('MAXIMUM', math_node('SQRT', math_node('ADD', math_node('MULTIPLY', sep.outputs['X'], sep.outputs['X']),
+                                                              math_node('MULTIPLY', sep.outputs['Y'], sep.outputs['Y']))), 0.3)
+    cur_len = math_node('MAXIMUM', math_node('MULTIPLY', gi.outputs['Extend'], PLUME_LEN), 0.1)
+    u = math_node('MINIMUM', math_node('MAXIMUM', math_node('DIVIDE', new_z, cur_len), 0.0), 1.0)
+    cone_r = math_node('MULTIPLY', math_node('POWER', math_node('SUBTRACT', 1.0, u), CONE_SHAPE), CONE_BASE * R_INNER)
+    cone = math_node('DIVIDE', cone_r, rest_r)
+    radial = math_node('ADD', math_node('MULTIPLY', full, math_node('SUBTRACT', 1.0, c)), math_node('MULTIPLY', cone, c))
     # battement de cœur : une onde part de la Porte et gonfle la tornade jusqu'à la pointe
     bx = math_node('SUBTRACT', gi.outputs['Beat Phase'], math_node('MULTIPLY', new_z, BEAT_DELAY / PLUME_LEN))
     beat = 0.0

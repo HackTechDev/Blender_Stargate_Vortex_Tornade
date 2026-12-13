@@ -50,7 +50,7 @@ Les plus rentables sont regroupées à la fin.
    les répartir mieux, ou les faire « fouetter » vers l'extérieur.
    Effort faible.
 
-10. **Retrait en cône**
+10. **Retrait en cône** — *fait*
     La tornade s'amincit en rentrant. Dans la référence, elle s'évase plutôt en cône vers la
     Porte. À comparer avec `reference/profil_1m08_images_40-76.png`.
     Effort moyen.

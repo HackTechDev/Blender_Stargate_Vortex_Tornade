@@ -8,7 +8,7 @@ Geometry Nodes : aucun modèle ni texture externe, aucune simulation à précalc
 - Tornade d'écume avec embruns et brume
 - Pulsation de la tornade déployée, comme un cœur qui bat
 - Crépitements électriques sur le vortex et l'anneau
-- Aspiration du vortex, puis dissipation de la brume
+- Aspiration du vortex, qui rentre en cône comme dans la série, puis dissipation de la brume
 - Caméra qui réagit à l'action : secousses, orbite, attraction vers la Porte
 - Lueur (*bloom*) autour du flash, de l'horizon et des arcs
 - Ondes sur l'horizon et bouffées d'embruns à chaque battement
@@ -109,6 +109,8 @@ Les principaux paramètres sont en haut de `kawoosh.py`.
 | `WAVE_SPEED` | 5.0 | vitesse des ondes sur l'horizon (m/s) |
 | `SLAM_RIPPLE` | 2.0 | onde quand le vortex rentre dans l'horizon (0 = aucune) |
 | `CALM_RIPPLE` | 1.0 | ondulation de l'horizon redevenu calme (0 = aucune) |
+| `CONE_BASE` | 0.9 | retrait : rayon du cône au ras de la Porte (fraction de l'anneau) |
+| `CONE_SHAPE` | 0.6 | retrait : < 1 dôme arrondi, 1 cône droit, > 1 pointe effilée |
 
 Les battements s'étirent pour remplir exactement `HOLD_SECONDS` : avec 10 s, il y en a 6, de 1,67 s chacun.
 
