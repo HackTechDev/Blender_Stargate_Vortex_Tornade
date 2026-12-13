@@ -111,9 +111,8 @@ Les plus rentables sont regroupées à la fin.
 
 ## Dépôt
 
-21. **Licence**
-    Sans licence, le dépôt public n'autorise légalement aucune réutilisation. MIT ou GPL pour le
-    code, par exemple.
+21. **Licence** — *fait*
+    Code sous licence MIT (fichier `LICENSE`).
 
 22. **Images de référence** — *fait*
     Les images de `reference/`, tirées de la série, ne sont plus versionnées : elles restent en

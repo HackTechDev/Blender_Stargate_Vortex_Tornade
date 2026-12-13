@@ -114,4 +114,12 @@ Pour une caméra fixe, mettre à 0 `CAM_ORBIT`, `CAM_RECOIL`, `CAM_SHAKE`, `CAM_
 | `kawoosh.py` | construit la scène et l'animation |
 | `render.sh` | rendu de l'animation et encodage MP4 |
 | `render_mini.sh` | aperçu rapide en toute petite résolution |
+| `LICENSE` | licence MIT |
 | `reference/` | images de référence, locales uniquement (non versionnées) |
+
+## Licence
+
+Code sous licence MIT : voir [`LICENSE`](LICENSE).
+
+Projet de fans, sans lien avec les ayants droit de *Stargate*. Le nom et l'univers de la série
+appartiennent à leurs propriétaires respectifs.
