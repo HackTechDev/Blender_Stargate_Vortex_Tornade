@@ -11,7 +11,9 @@ renders/
 *.mp4
 *.mov
 *.png
-!reference/*.png
+
+# Images de référence tirées de la série : gardées en local, pas dans le dépôt public
+reference/
 
 # Notes de travail locales
 claude_task.md

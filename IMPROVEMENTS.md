@@ -115,9 +115,9 @@ Les plus rentables sont regroupées à la fin.
     Sans licence, le dépôt public n'autorise légalement aucune réutilisation. MIT ou GPL pour le
     code, par exemple.
 
-22. **Images de référence**
-    Les images de `reference/` semblent tirées de la série. Les retirer du dépôt public, ou
-    vérifier qu'elles peuvent y rester.
+22. **Images de référence** — *fait*
+    Les images de `reference/`, tirées de la série, ne sont plus versionnées : elles restent en
+    local et sont ignorées par Git. Elles subsistent dans l'historique des anciens commits.
 
 ## Par où commencer
 

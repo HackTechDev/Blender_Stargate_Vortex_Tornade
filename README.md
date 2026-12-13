@@ -114,4 +114,4 @@ Pour une caméra fixe, mettre à 0 `CAM_ORBIT`, `CAM_RECOIL`, `CAM_SHAKE`, `CAM_
 | `kawoosh.py` | construit la scène et l'animation |
 | `render.sh` | rendu de l'animation et encodage MP4 |
 | `render_mini.sh` | aperçu rapide en toute petite résolution |
-| `reference/` | images de référence |
+| `reference/` | images de référence, locales uniquement (non versionnées) |
