@@ -2,7 +2,7 @@
 import bpy
 import math
 from .params import (
-    BEAT_GLOW, BEAT_SPRAY, BEAT_SWELL, FPS, FRAME_END, FRAME_START, PLUME_LEN, T_SETTLE,
+    BEAT_GLOW, BEAT_SPRAY, BEAT_SWELL, FPS, FRAME_END, FRAME_START, MOTION_BLUR, PLUME_LEN, T_SETTLE,
 )
 from .timing import (
     beat_at, beat_phase_at, calm_at, collapse_at, extend_at, flash_at, haze_at, horizon_open_at,
@@ -129,6 +129,12 @@ def build_scene():
     scn.view_settings.view_transform = 'AgX'
     scn.view_settings.look = 'AgX - Medium High Contrast' if hasattr(scn.view_settings, 'look') else 'None'
     build_compositor(scn)
+    # flou de mouvement (Eevee et Cycles) : caméra, écume qui tourne, embruns ; les arcs, dont la
+    # forme change à chaque image, ne sont flous que par le mouvement de la caméra
+    scn.render.use_motion_blur = MOTION_BLUR > 0
+    if MOTION_BLUR > 0:
+        scn.render.motion_blur_shutter = MOTION_BLUR
+        scn.render.motion_blur_position = 'CENTER'
     scn.frame_set(T_SETTLE)
     return scn
 
