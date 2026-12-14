@@ -5,6 +5,7 @@ Les idées réalisées décrivent ce qui a été fait, avec le commit correspond
 sont regroupées à la fin.
 
 **Bilan : 17 idées sur 22 réalisées.** Restent les idées 4 et 6 (image et lumière) et 12 à 14 (décor).
+14 nouvelles idées (23 à 36) ont été ajoutées le 14 décembre 2026.
 
 ## Image et lumière
 
@@ -12,22 +13,23 @@ sont regroupées à la fin.
    Nœud *Glare* en mode *Bloom* dans le compositeur : le flash, l'horizon et les arcs rayonnent,
    l'écume garde son modelé. Réglages `BLOOM_STRENGTH`, `BLOOM_THRESHOLD`, `BLOOM_SIZE`.
 
-2. **Les arcs éclairent l'écume** — *fait*
+2. **Les arcs éclairent l'écume** — *fait* (`bf45b77`)
    Deux lampes ponctuelles se posent, à chaque image, sur les deux plus grands arcs, juste
    au-dessus de l'écume. Leur puissance suit la taille de l'arc et scintille. Leur position est
    calculée à la construction, sur une copie des nœuds réduite aux arcs (quelques secondes).
    Réglage `ARC_LIGHT`.
 
-3. **Flou de mouvement** — *fait*
+3. **Flou de mouvement** — *fait* (`28f0028`)
    Obturation d'une demi-image, centrée : la caméra, l'écume qui tourne et les embruns sont
    légèrement flous. Les arcs restent nets, car leur forme change à chaque image ; seul le
-   mouvement de la caméra les étire. Rendu Eevee de 12 à 22 % plus long selon les mesures (`render.sh -q` le coupe). Réglage `MOTION_BLUR`.
+   mouvement de la caméra les étire. Rendu Eevee de 12 à 22 % plus long selon les mesures
+   (`render.sh -q` le coupe). Réglage `MOTION_BLUR`.
 
 4. **Profondeur de champ**
    Mise au point qui glisse de la Porte vers la pointe pendant l'orbite.
    Effort faible ; demande plus d'échantillons.
 
-5. **Étalonnage** — *fait*
+5. **Étalonnage** — *fait* (`4ecf7fd`)
    Après la lueur, le compositeur bleuit légèrement les tons moyens (sans relever les noirs),
    assombrit les bords de l'image et ajoute un grain fin qui change à chaque image.
    Réglages `GRADE_BLUE`, `VIGNETTE`, `GRAIN`.
@@ -76,8 +78,8 @@ sont regroupées à la fin.
     Effort moyen à élevé.
 
 14. **L'horizon éclaire la salle**
-    Des reflets d'eau qui dansent sur l'anneau et, avec une salle, sur le sol (texture animée projetée par une lampe),
-    surtout pendant l'horizon ouvert à la fin.
+    Des reflets d'eau qui dansent sur l'anneau et, avec une salle, sur le sol (texture animée
+    projetée par une lampe), surtout pendant l'horizon ouvert à la fin.
     Effort moyen, impact fort.
 
 ## Son
@@ -120,6 +122,93 @@ sont regroupées à la fin.
     Les images de `reference/`, tirées de la série, ne sont plus versionnées : elles restent en
     local et sont ignorées par Git. Elles subsistent dans l'historique des anciens commits.
 
+## Nouvelles idées
+
+### Image
+
+23. **Fond étoilé**
+    Depuis la suppression du sol, la Porte flotte sur un noir uniforme. Un ciel d'étoiles très
+    discret, ou une nébuleuse lointaine, donnerait de la profondeur et rendrait la rotation de la
+    caméra plus lisible, car le fond défilerait derrière la Porte.
+    Effort faible, impact moyen.
+
+24. **Effets d'objectif au flash**
+    Une aberration chromatique (franges colorées sur les bords) et des reflets d'objectif, actifs
+    seulement pendant le flash et le retour du vortex. Tout se fait dans le compositeur.
+    Effort faible, impact moyen ; à doser pour ne pas faire « effet de démo ».
+
+25. **Onde de choc visible**
+    Une distorsion de l'image, comme de l'air chaud, qui part de la Porte au jaillissement et au
+    retour du vortex. Elle donnerait de la force aux deux chocs, déjà marqués par le son et les
+    secousses.
+    Effort moyen, impact fort.
+
+26. **Écume translucide**
+    La lumière interne du vortex pourrait traverser les bords fins de l'écume (diffusion sous la
+    surface), comme de l'eau lumineuse. Le coût de rendu est à mesurer avant de l'adopter.
+    Effort moyen, impact moyen.
+
+### Animation
+
+27. **Fermeture de la Porte**
+    La vidéo s'arrête sur l'horizon ouvert. Une fermeture compléterait l'histoire : l'horizon se
+    rétracte vers le bord de l'anneau, dernier éclair, puis l'anneau redevient sombre. La vidéo
+    s'allongerait de 2 à 3 s.
+    Effort moyen, impact fort.
+
+28. **Les arcs touchent l'horizon**
+    Quand un arc de l'anneau atteint l'horizon, il ferait naître une petite onde à cet endroit,
+    comme les battements font naître des ondes au centre.
+    Effort moyen, impact moyen.
+
+29. **Vitesse d'orbite variable**
+    La rotation de 160° est régulière. Elle pourrait ralentir quand la caméra passe devant la
+    tornade, le moment le plus spectaculaire, et accélérer sur les profils.
+    Effort faible.
+
+### Son
+
+30. **Son qui suit la caméra**
+    Avec l'orbite de 160°, la tornade passe d'un côté à l'autre de l'image. Le son pourrait la
+    suivre en stéréo : la Porte et la tornade se déplaceraient de gauche à droite à l'oreille.
+    Effort faible, impact fort au casque.
+
+31. **Réverbération de salle**
+    Une réverbération synthétique, calculée dans `sound.py`, donnerait l'impression d'un grand
+    espace autour de la Porte, sans fichier audio externe.
+    Effort faible.
+
+32. **Vérification automatique du son**
+    Comme `check.sh` pour l'image : contrôler l'absence de clics et de saturation, et les niveaux
+    de chaque moment, après chaque changement de `sound.py`.
+    Effort faible.
+
+### Rendu et outils
+
+33. **Cache de la tornade pour les aperçus**
+    En petite résolution, le recalcul de la scène (2,5 à 3,8 s mesurés par image) pèse plus que
+    le rendu lui-même. Enregistrer une fois la géométrie de la tornade sur le disque (*bake*)
+    rendrait `render_mini.sh` nettement plus rapide. Il faudrait refaire le cache après chaque
+    changement de réglage, et prévoir de la place sur le disque.
+    Effort moyen, très utile pour les essais.
+
+34. **Rendu partagé entre plusieurs machines**
+    `render.sh -f` permet déjà de rendre une plage d'images. Un petit script qui découpe
+    l'animation en morceaux, puis rassemble les images et encode la vidéo, permettrait de répartir
+    un rendu complet sur plusieurs ordinateurs.
+    Effort faible.
+
+35. **Formats pour les réseaux sociaux**
+    Grâce à l'orbite, la Porte reste au centre de l'image : un recadrage carré ou vertical (9:16)
+    est possible. De profil, la tornade s'étend sur le côté et serait coupée : il faudrait
+    reculer la caméra pour ces formats.
+    Effort faible.
+
+36. **GIF en tête du README**
+    L'option `-G` existe déjà (idée 18) : reste à rendre un extrait, à ajouter le GIF au dépôt et
+    à l'afficher en haut du README.
+    Effort faible, impact fort sur la page GitHub.
+
 ## Réalisé en dehors de cette liste
 
 - **Horizon déformable et impulsion unique**, par la merge request n°1 (`8eb6938`).
@@ -132,6 +221,12 @@ sont regroupées à la fin.
 
 | Idée | Effort | Impact |
 |---|---|---|
+| 36. GIF en tête du README | faible | fort sur la page GitHub |
+| 30. Son qui suit la caméra | faible | fort au casque |
+| 23. Fond étoilé | faible | moyen |
+| 33. Cache de la tornade pour les aperçus | moyen | très utile pour les essais |
+| 27. Fermeture de la Porte | moyen | fort |
+| 25. Onde de choc visible | moyen | fort |
 | 14. L'horizon éclaire la salle | moyen | fort |
 | 13. Une salle autour | moyen à élevé | fort |
 | 12. Vraie Porte des étoiles | élevé | très fort |
