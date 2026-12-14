@@ -216,6 +216,9 @@ sont regroupées à la fin.
   7 battements, 2,5 s d'horizon ouvert à la fin. Réglages `FORM_SECONDS`, `HOLD_SECONDS`, `OPEN_SECONDS`.
 - **Caméra animée réactivée** (`af13330`), après son passage en plan fixe par la merge request n°1,
   puis rotation de 160° autour de la Porte sur toute la vidéo, en la visant toujours.
+- **Micro-crépitements** : de minuscules éclairs de 15 à 40 cm, d'une seule image, qui fourmillent
+  sur l'écume et le bord de l'anneau, avec un léger fourmillement aigu dans la bande sonore.
+  Les grands arcs restent identiques. Réglage `MICRO_ARC_RATE`.
 
 ## Par où continuer
 

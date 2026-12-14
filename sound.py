@@ -152,6 +152,7 @@ if src is not None and P.ARC_RATE > 0:
         me.attributes[name].data.foreach_get('value', a)
         return a
     on, off, fix = attr('arc_on'), attr('arc_off'), attr('arc_fix')
+    micro = attr('arc_micro') if 'arc_micro' in me.attributes else np.zeros(len(me.vertices), 'f')
     connected = np.zeros(len(me.vertices), bool)          # sommet relié au précédent = même ligne
     for e in me.edges:
         a, b = sorted(e.vertices)
@@ -159,6 +160,8 @@ if src is not None and P.ARC_RATE > 0:
             connected[b] = True
     # une ligne commence là où le sommet n'est pas relié au précédent ; un arc = ses lignes consécutives
     starts = np.flatnonzero(~connected)
+    micro_starts = starts[micro[starts] > 0.5]              # micro-crépitements : traités à part
+    starts = starts[micro[starts] <= 0.5]
     arcs = []
     for s in starts:
         key = (on[s], off[s], fix[s])
@@ -192,6 +195,22 @@ if src is not None and P.ARC_RATE > 0:
         x[i0:i0 + n] *= np.minimum(1, (n - np.arange(n)) / (0.004 * SR))   # pas de clic à la fin
         x += snap * level * 1.5 * rng.standard_normal(N)
         stereo(x * (1 - pan), x * pan, 0.9)
+
+    # micro-crépitements : fourmillement aigu, quelques impulsions par minuscule éclair
+    if len(micro_starts):
+        fizz_l, fizz_r = np.zeros(N), np.zeros(N)
+        for s in micro_starts:
+            i0 = int(at(on[s]) * SR)
+            if i0 >= N:
+                continue
+            n = min(int(SR / P.FPS), N - i0)
+            k = rng.poisson(12)
+            idx = i0 + rng.integers(0, n, k)
+            amp = rng.uniform(0.2, 1.0, k) * rng.choice((-1, 1), k)
+            pan = rng.uniform(0.2, 0.8)
+            fizz_l[idx] += amp * (1 - pan)
+            fizz_r[idx] += amp * pan
+        stereo(band(fizz_l, 2500, 12000), band(fizz_r, 2500, 12000), 0.9)
 
 # --- aspiration : souffle aspiré qui accélère, puis « gloup » --------------------
 suck = env(lambda f: ((f - P.T_HOLD) / (P.T_GONE - P.T_HOLD)) ** 2 if P.T_HOLD < f <= P.T_GONE else 0.0)

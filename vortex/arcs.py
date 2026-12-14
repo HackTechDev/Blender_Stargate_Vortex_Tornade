@@ -3,7 +3,7 @@ import bpy
 import math
 import random
 from .params import (
-    ARC_RATE, FRAME_END, FRAME_START, GATE_PINCH, GATE_PINCH_LEN, HEAD_START, PLUME_LEN,
+    ARC_RATE, FRAME_END, FRAME_START, GATE_PINCH, GATE_PINCH_LEN, HEAD_START, MICRO_ARC_RATE, PLUME_LEN,
     R_INNER, SEED, T_HOLD,
 )
 from .timing import arc_rate_at, extend_at
@@ -17,15 +17,15 @@ def build_arc_source():
     que les arcs actifs et les déforme comme la surface du vortex."""
     rng = random.Random(5 + 7919 * SEED)
     verts, edges = [], []
-    names = ('arc_on', 'arc_off', 'arc_lift', 'arc_w', 'arc_fix', 'arc_id')
+    names = ('arc_on', 'arc_off', 'arc_lift', 'arc_w', 'arc_fix', 'arc_id', 'arc_micro')
     data = {k: [] for k in names}
     normals = []
 
-    def zigzag(p, q, rough):
-        """Éclair 2D de p à q par déplacement récursif du milieu."""
+    def zigzag(p, q, rough, step=0.06):
+        """Éclair 2D de p à q par déplacement récursif du milieu, jusqu'à des segments de 'step'."""
         pts = [p, q]
         amp = rough * math.dist(p, q)
-        while math.dist(pts[0], pts[1]) > 0.06:
+        while math.dist(pts[0], pts[1]) > step:
             new = [pts[0]]
             for a, b in zip(pts, pts[1:]):
                 d = math.dist(a, b) or 1.0
@@ -59,7 +59,7 @@ def build_arc_source():
 
     arc_count = [0]
 
-    def add_line(pts, surf, on, off, w0, w1, lift, fix, whip=False):
+    def add_line(pts, surf, on, off, w0, w1, lift, fix, whip=False, micro=0.0):
         n = len(pts) - 1
         for i, p in enumerate(pts):
             t = i / n
@@ -70,7 +70,7 @@ def build_arc_source():
             normals.extend(no)
             rise = t ** 1.5 if whip else math.sin(math.pi * t)   # fouet : le bout est projeté
             for k, v in zip(names, (on, off, 0.07 + lift * rise,
-                                    w0 + (w1 - w0) * t, fix, arc_count[0])):
+                                    w0 + (w1 - w0) * t, fix, arc_count[0], micro)):
                 data[k].append(v)
 
     def add_arc(surf, length, heading, on, lift, fix, whip=False):
@@ -86,23 +86,37 @@ def build_arc_source():
             add_line(zigzag(s, (s[0] + d * math.cos(h), s[1] + d * math.sin(h)), 0.18),
                      surf, on, off, 0.55, 0.15, 0.0, fix)
 
-    def suction_arc(f, a0):
-        """Pendant l'aspiration, le corps de la tornade est comprimé contre la Porte : l'arc est
-        placé sur la partie encore visible, étiré pour compenser la compression, et fouette
-        vers l'extérieur."""
+    def add_micro(surf, on, fix):
+        """Micro-crépitement : minuscule éclair de 15 à 40 cm, sans ramification, d'une seule image,
+        collé à la surface."""
+        arc_count[0] += 1
+        length = rng.uniform(0.15, 0.4)
+        h = rng.uniform(0, 2 * math.pi)
+        pts = zigzag((0.0, 0.0), (length * math.cos(h), length * math.sin(h)), 0.25, step=0.02)
+        add_line(pts, surf, on, on + 1, 0.7, 0.3, rng.uniform(0.02, 0.1), fix, micro=1.0)
+
+    def suction_place(f):
+        """Pendant l'aspiration, le corps de la tornade est comprimé contre la Porte : renvoie
+        (hauteur au repos, étirement) d'un point pris sur la partie encore visible, ou None."""
         e = extend_at(f)
         shift = (1 - e) * PLUME_LEN
         head = PLUME_LEN * HEAD_START
         body_end = max(head - shift, 0.0)
         visible = e * PLUME_LEN
         if visible < 0.8:
-            return
+            return None
         nz = rng.uniform(0.3, visible - 0.4)          # hauteur réelle visée, depuis la Porte
         if nz > body_end:                             # dans la tête, qui recule d'un bloc
-            z0, stretch = nz + shift, 1.0
-        else:                                         # dans le corps, comprimé
-            z0, stretch = nz / body_end * head, min(head / body_end, 4.0)
-        add_arc(on_plume(a0, z0, stretch), rng.uniform(0.6, 1.6), rng.uniform(0, 2 * math.pi), f,
+            return nz + shift, 1.0
+        return nz / body_end * head, min(head / body_end, 4.0)   # dans le corps, comprimé
+
+    def suction_arc(f, a0):
+        """Arc de l'aspiration : sur la partie visible, étiré pour compenser la compression, et
+        qui fouette vers l'extérieur."""
+        place = suction_place(f)
+        if place is None:
+            return
+        add_arc(on_plume(a0, *place), rng.uniform(0.6, 1.6), rng.uniform(0, 2 * math.pi), f,
                 rng.uniform(0.4, 1.2), 0.0, whip=True)
 
     for f in range(FRAME_START, FRAME_END + 1):
@@ -120,6 +134,23 @@ def build_arc_source():
                 else:
                     add_arc(on_plume(a0, PLUME_LEN * rng.uniform(0.08, 0.88)), rng.uniform(0.6, 2.2),
                             rng.uniform(0, 2 * math.pi), f, rng.choice((0.0, 0.0, 0.15, 0.4)), 0.0)
+
+    # micro-crépitements : beaucoup de minuscules éclairs, là où les grands arcs apparaissent ;
+    # tirés après les grands arcs, avec leur propre générateur : les grands arcs ne changent pas
+    rng = random.Random(17 + 7919 * SEED)
+    for f in range(FRAME_START, FRAME_END + 1):
+        for rate, ring in zip(arc_rate_at(f), (False, True)):
+            count = int(MICRO_ARC_RATE * rate * rng.uniform(6.0, 14.0) + rng.random()) if rate else 0
+            for _ in range(count):
+                a0 = rng.uniform(0, 2 * math.pi)
+                if ring:
+                    add_micro(on_ring(a0), f, 1.0)
+                elif f > T_HOLD:
+                    place = suction_place(f)
+                    if place:
+                        add_micro(on_plume(a0, *place), f, 0.0)
+                else:
+                    add_micro(on_plume(a0, PLUME_LEN * rng.uniform(0.05, 0.92)), f, 0.0)
 
     me = bpy.data.meshes.new("ArcSource")
     me.from_pydata(verts, edges, [])

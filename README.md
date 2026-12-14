@@ -7,7 +7,8 @@ Geometry Nodes : aucun modèle ni texture externe, aucune simulation à précalc
 - Horizon qui se forme depuis le bord de l'anneau, puis flash
 - Tornade d'écume avec embruns et brume
 - Une seule impulsion d'environ 3 s ; en option, pulsation de la tornade déployée, comme un cœur qui bat
-- Crépitements électriques sur le vortex et l'anneau, qui éclairent l'écume autour d'eux
+- Crépitements électriques sur le vortex et l'anneau, qui éclairent l'écume autour d'eux, et
+  micro-crépitements : de minuscules éclairs d'une image qui fourmillent sur l'écume
 - Aspiration du vortex, qui rentre en cône comme dans la série, puis dissipation de la brume
 - Caméra qui tourne de 160° autour de la Porte en la visant toujours, et réagit à l'action : secousses, recul, à-coups de zoom
 - Lueur (*bloom*) autour du flash, de l'horizon et des arcs
@@ -105,7 +106,7 @@ grésillements suivent un à un les arcs électriques de la scène.
 | Ouverture (flash) | « boum » grave et déferlante |
 | Tornade | grondement et clapotis, plus aigus quand le tourbillon accélère |
 | Battements, s'ils sont activés | coups sourds « poum-poum » |
-| Arcs électriques | claquement et grésillement pour chaque arc |
+| Arcs électriques | claquement et grésillement pour chaque arc ; léger fourmillement aigu pour les micro-crépitements |
 | Aspiration | souffle aspiré qui accélère, puis « gloup » |
 | Retour du vortex | choc, puis grondement qui suit le creux de l'horizon |
 | Horizon calme, Porte ouverte | bourdonnement grave de la Porte, qui ondule lentement, et léger scintillement d'eau |
@@ -199,6 +200,7 @@ Les principaux paramètres sont dans `vortex/params.py`.
 | `BEAT_SWELL` | 0.13 | gonflement à chaque battement (0 = aucun) |
 | `BEAT_GLOW` | 0.9 | surcroît de lumière à chaque battement (0 = aucun) |
 | `ARC_RATE` | 1.0 | quantité d'arcs électriques (0 = aucun) |
+| `MICRO_ARC_RATE` | 1.0 | quantité de micro-crépitements, minuscules éclairs d'une image (0 = aucun) |
 | `ARC_LIGHT` | 100.0 | puissance (W) de la lumière d'un grand arc sur l'écume (0 = aucune) |
 | `ARC_WIDTH` | 0.009 | épaisseur des arcs (m) |
 | `GATE_HUM` | 1.0 | volume du bourdonnement de la Porte ouverte, à la fin (0 = aucun) |
