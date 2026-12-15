@@ -16,6 +16,7 @@
 #                 (environ 40 % plus rapide sur une image chargée)
 #   -c            reprendre un rendu interrompu, avec ses réglages d'origine :
 #                 le plus récent de renders/, ou celui donné par -o
+#   -i            rendre le kawoosh incrusté dans la vidéo filmée (incrustation.blend, voir suivi.sh)
 #   -h            aide
 #
 # Les images déjà présentes dans le dossier de sortie ne sont jamais recalculées.
@@ -45,10 +46,11 @@ RESUME=0
 GIF=0
 SOUND=0
 FAST=0
+INCRUST=0
 
-usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
-while getopts "p:s:e:f:o:g:rncGSqh" opt; do
+while getopts "p:s:e:f:o:g:rncGSqih" opt; do
   case $opt in
     p) PCT=$OPTARG ;;
     s) SAMPLES=$OPTARG ;;
@@ -62,6 +64,7 @@ while getopts "p:s:e:f:o:g:rncGSqh" opt; do
     G) GIF=1 ;;
     S) SOUND=1 ;;
     q) FAST=1 ;;
+    i) INCRUST=1 ;;
     h) usage 0 ;;
     *) usage 1 ;;
   esac
@@ -84,6 +87,12 @@ if (( RESUME )); then
   echo ">> Reprise de $OUT"
 fi
 
+if (( INCRUST )); then
+  BLEND="$HERE/incrustation.blend"; SCRIPT="$HERE/incrustation.py"
+  export KAWOOSH_FPS=30 KAWOOSH_T_FORM=45      # même minutage que incrustation.py, pour sound.py
+  [[ -f "$HERE/renders/suivi/camera.json" ]] || { echo "Vidéo pas encore suivie : lancer ./suivi.sh VIDEO.mp4" >&2; exit 1; }
+fi
+
 # --- vérifications ---------------------------------------------------------
 [[ -x "$BLENDER" ]] || { echo "Blender introuvable : $BLENDER" >&2; exit 1; }
 [[ "$ENGINE" == eevee || "$ENGINE" == cycles ]] || { echo "Moteur inconnu : $ENGINE (eevee|cycles)" >&2; exit 1; }
@@ -99,7 +108,7 @@ LOG="$OUT/render.log"
 
 # --- (re)construction de la scène -------------------------------------------
 if (( REBUILD )) || [[ ! -f "$BLEND" ]]; then
-  echo ">> Construction de la scène depuis kawoosh.py"
+  echo ">> Construction de la scène depuis $(basename "$SCRIPT")"
   "$BLENDER" -b --python "$SCRIPT" >"$OUT/build.log" 2>&1 \
     || { echo "Échec de la construction, voir $OUT/build.log" >&2; exit 1; }
 fi
@@ -114,7 +123,7 @@ fi
 START=${BASH_REMATCH[1]}; END=${BASH_REMATCH[2]}
 (( START <= END )) || { echo "Plage invalide : $FRAMES" >&2; exit 1; }
 # réglages du rendu, pour pouvoir le reprendre avec -c
-printf 'PCT=%s\nSAMPLES=%s\nENGINE=%s\nFRAMES=%s\nGPU=%s\nFAST=%s\n' "$PCT" "$SAMPLES" "$ENGINE" "$FRAMES" "$GPU" "$FAST" >"$OUT/reglages.env"
+printf 'PCT=%s\nSAMPLES=%s\nENGINE=%s\nFRAMES=%s\nGPU=%s\nFAST=%s\nINCRUST=%s\n' "$PCT" "$SAMPLES" "$ENGINE" "$FRAMES" "$GPU" "$FAST" "$INCRUST" >"$OUT/reglages.env"
 
 # --- rendu ------------------------------------------------------------------
 TOTAL=$(( END - START + 1 ))

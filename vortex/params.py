@@ -1,5 +1,6 @@
 """Réglages de l'animation : dimensions, minutage, effets. C'est ici qu'on règle tout."""
 import math  # noqa: F401  (utilisable dans les formules)
+import os
 
 # ---------------------------------------------------------------- paramètres
 R_INNER = 3.0          # rayon intérieur de l'anneau (m)
@@ -14,12 +15,12 @@ SWIRL_BANDS = 3        # nombre de bandes en hélice (entier)
 SWIRL_PITCH = 0.65     # enroulement des bandes (rad/m), en plus de SWIRL_TWIST
 SWAY = 0.35            # ondulation de l'axe de la tornade (m)
 HEAD_START = 0.78      # fraction du profil (depuis la base) où commence le front rigide
-FPS = 24
+FPS = int(os.environ.get('KAWOOSH_FPS', 24))   # incrustation.py l'aligne sur la vidéo filmée
 
 # Timing (images), calé sur la série : formation de l'horizon depuis le bord (~0,4 s),
 # flash, une seule impulsion de ~3 s : jaillissement (~0,8 s), bref maintien, retrait en
 # s'évasant en cône (~1,25 s) ; puis l'horizon ondule et se stabilise (~2 s)
-T_FORM = 2                                  # l'horizon commence à se former depuis le bord
+T_FORM = int(os.environ.get('KAWOOSH_T_FORM', 2))  # l'horizon commence à se former depuis le bord
 FORM_SECONDS = 2.0                          # durée de formation de l'horizon, jusqu'au flash
 T_OPEN = T_FORM + round(FORM_SECONDS * FPS)  # flash + début du jaillissement
 EMERGE_SECONDS = 0.8                       # durée du jaillissement (sortie de l'anneau)

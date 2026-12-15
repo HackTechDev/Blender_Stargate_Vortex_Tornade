@@ -59,6 +59,7 @@ export BLENDER=/chemin/vers/blender
 | `-c` | reprendre un rendu interrompu, avec ses réglages d'origine | non |
 | `-G` | produire aussi un GIF léger (480 px, 12 i/s) | non |
 | `-S` | ajouter la bande sonore à la vidéo | vidéo muette |
+| `-i` | rendre le kawoosh incrusté dans la vidéo filmée | non |
 | `-q` | rendu rapide : sans flou de mouvement ni ombres des lampes des arcs (environ 40 % plus rapide) | non ; oui pour `render_mini.sh` |
 | `-h` | aide | |
 
@@ -116,6 +117,32 @@ Pour écouter le son seul, sans rendu (quelques secondes) :
 ```bash
 blender -b kawoosh.blend --python sound.py -- kawoosh.wav
 ```
+
+## Incrustation dans une vidéo filmée
+
+Le kawoosh peut sortir d'une maquette de Porte filmée au téléphone, caméra en mouvement :
+
+```bash
+./suivi.sh MA_VIDEO.mp4 180     # suivi, caméra, scène (environ 10 min) ; 180 = image de départ
+./render_mini.sh -i -p 25       # aperçu
+./render.sh -i                  # rendu complet (-S pour le son)
+```
+
+| Étape | Script | Rôle |
+|---|---|---|
+| 1 | `suivi/1_pistes.py` | suit des points fixes d'image en image |
+| 2 | `suivi/2_camera.py` | écarte les points faux, reconstruit la caméra et sa focale |
+| 3 | `suivi/3_porte.py` | place la Porte en 3D à partir de ses chevrons |
+| 4 | `incrustation.py` | assemble la scène : caches (anneau, rampe, table), caméra, vidéo |
+| | `suivi/eclairage.py` | lumière de l'horizon et des arcs sur le décor, ombre de la tornade |
+
+Pour une autre vidéo, il faut relever à nouveau la pointe des chevrons (`CHEVRONS`, dans
+`3_porte.py`), choisir les deux images de référence de `2_camera.py`, et ajuster la rampe et la
+table (`RAMP`, `TABLE`, `table_z`, dans `incrustation.py`).
+
+Dosage : `HORIZON_W`, `FOAM_GLOW`, `SHADOW_SOFT`, `SHADOW_LAMP` dans `suivi/eclairage.py` ;
+`LIGHT_GAIN`, `ROOM_FLASH` dans `incrustation.py`. La vidéo et les images extraites restent en
+local (`renders/suivi/`, ignoré par Git).
 
 ## Vérifications
 
