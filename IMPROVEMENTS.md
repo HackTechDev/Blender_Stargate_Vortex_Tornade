@@ -6,6 +6,7 @@ sont regroupées à la fin.
 
 **Bilan : 17 idées sur 22 réalisées.** Restent les idées 4 et 6 (image et lumière) et 12 à 14 (décor).
 14 nouvelles idées (23 à 36) ont été ajoutées le 14 décembre 2026.
+Le 15 décembre 2026, le motion tracking a été réalisé (idée 37) et a ouvert 6 autres pistes (38 à 43).
 
 ## Image et lumière
 
@@ -209,6 +210,49 @@ sont regroupées à la fin.
     à l'afficher en haut du README.
     Effort faible, impact fort sur la page GitHub.
 
+### Incrustation dans une vidéo filmée
+
+37. **Motion tracking** — *fait* (`0afce43`)
+    Le kawoosh sort d'une maquette de Porte filmée au téléphone, caméra en mouvement. `suivi.sh`
+    suit des points fixes dans la vidéo, reconstruit la caméra (0,6 pixel d'erreur moyenne sur
+    1099 images) et place la Porte d'après ses chevrons. La tornade passe devant l'anneau, la
+    rampe devant l'horizon. L'horizon et les arcs éclairent la table et la rampe, la tornade y
+    projette son ombre. Rendu avec `render.sh -i`. Réglages `HORIZON_W`, `FOAM_GLOW`,
+    `SHADOW_SOFT`, `SHADOW_LAMP`, `LIGHT_GAIN`, `ROOM_FLASH`.
+    Contrôlé sur des images fixes seulement : reste à vérifier le mouvement sur un aperçu animé.
+
+38. **Taille de la tornade adaptée à la vidéo**
+    De face, la tornade cache presque toute la Porte. Une longueur et une largeur propres à
+    l'incrustation laisseraient voir la maquette, sans toucher à la scène normale.
+    Effort faible, impact fort.
+
+39. **Lumière sur toute la pièce**
+    Seules la table, la rampe et la maquette reçoivent la lumière du kawoosh ; le reste s'éclaircit
+    uniformément pendant le flash. Placer grossièrement les murs et les meubles en 3D ferait
+    baisser la lumière avec la distance.
+    Effort moyen, impact moyen.
+
+40. **Même grain et même netteté que la vidéo**
+    L'image du téléphone est bruitée et un peu molle ; le kawoosh est plus propre. Mesurer le
+    grain et la netteté de la vidéo, puis les appliquer au kawoosh, fondrait mieux les deux.
+    Effort faible, impact moyen.
+
+41. **Chevrons qui s'allument**
+    Sur la maquette filmée, une lueur orange s'allumerait chevron après chevron avant l'ouverture.
+    Leur position en 3D est déjà connue, et l'extrait peut commencer plus tôt dans la vidéo.
+    Effort moyen, impact fort.
+
+42. **Réaction de la pièce**
+    Le rideau bouge, l'image tremble au jaillissement, quelques gouttes restent sur la table. Le
+    tremblement est simple à faire ; le rideau demande de déformer la vidéo.
+    Effort faible à élevé selon l'effet.
+
+43. **Relevé des chevrons sans toucher au code**
+    Pour une autre vidéo, il faut noter à la main, dans les scripts, la pointe des chevrons, la
+    rampe et la table. Cliquer ces points dans Blender, ou lire un petit fichier par vidéo,
+    rendrait `suivi.sh` réutilisable directement.
+    Effort moyen, très utile pour d'autres vidéos.
+
 ## Réalisé en dehors de cette liste
 
 - **Horizon déformable et impulsion unique**, par la merge request n°1 (`8eb6938`).
@@ -224,10 +268,12 @@ sont regroupées à la fin.
 
 | Idée | Effort | Impact |
 |---|---|---|
+| 38. Taille de la tornade adaptée à la vidéo | faible | fort |
 | 36. GIF en tête du README | faible | fort sur la page GitHub |
 | 30. Son qui suit la caméra | faible | fort au casque |
 | 23. Fond étoilé | faible | moyen |
 | 33. Cache de la tornade pour les aperçus | moyen | très utile pour les essais |
+| 41. Chevrons qui s'allument (vidéo filmée) | moyen | fort |
 | 27. Fermeture de la Porte | moyen | fort |
 | 25. Onde de choc visible | moyen | fort |
 | 14. L'horizon éclaire la salle | moyen | fort |
