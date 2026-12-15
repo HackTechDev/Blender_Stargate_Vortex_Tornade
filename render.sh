@@ -26,6 +26,7 @@
 #   ./render.sh -r -e cycles -s 128          # rendu final en Cycles
 #   ./render.sh -c                           # reprendre le dernier rendu après une coupure
 #   ./render_mini.sh -p 25 -G                # GIF d'aperçu pour le README
+#   ./render.sh -i -S                        # kawoosh incrusté dans la vidéo filmée, avec le son
 
 set -euo pipefail
 
@@ -48,7 +49,7 @@ SOUND=0
 FAST=0
 INCRUST=0
 
-usage() { sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 while getopts "p:s:e:f:o:g:rncGSqih" opt; do
   case $opt in

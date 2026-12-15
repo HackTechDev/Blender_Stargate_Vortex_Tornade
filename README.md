@@ -6,7 +6,7 @@ Geometry Nodes : aucun modèle ni texture externe, aucune simulation à précalc
 
 - Horizon qui se forme depuis le bord de l'anneau, puis flash
 - Tornade d'écume avec embruns et brume
-- Une seule impulsion d'environ 3 s ; en option, pulsation de la tornade déployée, comme un cœur qui bat
+- Tornade déployée pendant 11 s, qui pulse comme un cœur qui bat (7 battements)
 - Crépitements électriques sur le vortex et l'anneau, qui éclairent l'écume autour d'eux, et
   micro-crépitements : de minuscules éclairs d'une image qui fourmillent sur l'écume
 - Aspiration du vortex, qui rentre en cône comme dans la série, puis dissipation de la brume
@@ -16,12 +16,16 @@ Geometry Nodes : aucun modèle ni texture externe, aucune simulation à précalc
 - Flou de mouvement sur la caméra, l'écume qui tourne et les embruns
 - Retour du vortex : l'horizon se creuse vers l'arrière de la Porte, revient une fois vers l'avant,
   puis redevient plat ; seules restent les ondes à sa surface
+- Bande sonore synthétisée, en option
+- Incrustation dans une vidéo filmée (*motion tracking*) : le kawoosh sort d'une vraie maquette,
+  éclaire la table et y projette son ombre
 
 ## Prérequis
 
 - Blender 5.2 (développé avec la 5.2.1 LTS)
 - `bash`
-- `ffmpeg`, facultatif : sans lui, les images sont rendues mais pas assemblées en MP4
+- `ffmpeg` : facultatif pour la scène normale (sans lui, les images ne sont pas assemblées en MP4),
+  indispensable pour l'incrustation dans une vidéo
 
 `render.sh` contient un chemin par défaut vers Blender. Pour en utiliser un autre :
 
@@ -136,13 +140,53 @@ Le kawoosh peut sortir d'une maquette de Porte filmée au téléphone, caméra e
 | 4 | `incrustation.py` | assemble la scène : caches (anneau, rampe, table), caméra, vidéo |
 | | `suivi/eclairage.py` | lumière de l'horizon et des arcs sur le décor, ombre de la tornade |
 
-Pour une autre vidéo, il faut relever à nouveau la pointe des chevrons (`CHEVRONS`, dans
-`3_porte.py`), choisir les deux images de référence de `2_camera.py`, et ajuster la rampe et la
-table (`RAMP`, `TABLE`, `table_z`, dans `incrustation.py`).
+La vidéo d'origine n'est pas dans le dépôt. Elle et les images extraites restent en local
+(`renders/suivi/`, ignoré par Git) ; `incrustation.blend` a besoin de ces images pour le rendu.
 
-Dosage : `HORIZON_W`, `FOAM_GLOW`, `SHADOW_SOFT`, `SHADOW_LAMP` dans `suivi/eclairage.py` ;
-`LIGHT_GAIN`, `ROOM_FLASH` dans `incrustation.py`. La vidéo et les images extraites restent en
-local (`renders/suivi/`, ignoré par Git).
+L'animation garde son déroulé habituel, à la cadence de la vidéo. La maquette est d'abord visible
+seule pendant 1,5 s (`LEAD_SECONDS`). Avec la vidéo d'origine : 632 images à 30 images/s, soit 21 s.
+
+### Réglages de l'incrustation
+
+| Réglage | Valeur | Fichier | Effet |
+|---|---|---|---|
+| `LIGHT_GAIN` | 1.0 | `incrustation.py` | force de la lumière du kawoosh sur le décor (0 = aucune) |
+| `ROOM_FLASH` | 0.10 | `incrustation.py` | éclaircissement de toute la pièce au flash |
+| `LEAD_SECONDS` | 1.5 | `incrustation.py` | durée où la maquette est seule, avant l'horizon |
+| `HORIZON_W` | 2600 | `suivi/eclairage.py` | puissance de la lumière de l'horizon (W) |
+| `FOAM_GLOW` | 0.35 | `suivi/eclairage.py` | lumière renvoyée par l'écume autour d'elle |
+| `SHADOW_SOFT` | 0.95 | `suivi/eclairage.py` | ombre diffuse sous la tornade |
+| `SHADOW_LAMP` | 0.60 | `suivi/eclairage.py` | ombre portée par le plafonnier |
+
+Après un changement de ces réglages ou de ceux de `vortex/`, reconstruire la scène (environ 3 min) ;
+inutile de refaire le suivi :
+
+```bash
+blender -b --python incrustation.py -- 180      # 180 = image de départ dans la vidéo
+```
+
+`./render.sh -i -r` fait la même chose juste avant le rendu, toujours avec l'image de départ 180.
+
+### Utiliser une autre vidéo
+
+Plusieurs mesures sont propres à la vidéo d'origine et doivent être refaites :
+
+- la pointe des chevrons, en pixels : `CHEVRONS`, dans `suivi/3_porte.py` ;
+- les deux images de référence de la caméra, dans `suivi/2_camera.py` : prises sous des angles
+  bien différents, avec assez de points communs ;
+- la rampe et la table : `RAMP`, `TABLE` et `table_z`, dans `incrustation.py` ;
+- la direction du plafonnier : `TO_LAMP`, dans `suivi/eclairage.py` ;
+- si la vidéo n'est pas à 30 images/s, ou si `LEAD_SECONDS` change : `KAWOOSH_FPS` et
+  `KAWOOSH_T_FORM` (`LEAD_SECONDS` × cadence), dans `render.sh`, pour garder le son synchronisé.
+
+Pour un bon suivi, filmer d'une traite et sans zoomer, en se déplaçant lentement autour de la
+maquette, avec un décor fixe, bien éclairé et riche en détails.
+
+`suivi.sh` affiche l'erreur de la caméra et l'écart des chevrons. À titre de repère, la vidéo
+d'origine donne 0,6 et 3,6 pixels.
+
+**Limites** : les murs et les meubles ne reçoivent que l'éclaircissement du flash, et `check.sh` ne
+contrôle que la scène normale.
 
 ## Vérifications
 
@@ -279,13 +323,17 @@ Pour un plan fixe de trois quarts proche de celui de la version courte : `CAM_AN
 | `vortex/gate.py` | l'anneau et l'horizon |
 | `vortex/materials.py` | matériaux de l'écume, des embruns et de la brume |
 | `vortex/camera.py` | mouvement de la caméra |
-| `vortex/compositor.py` | lueur (bloom) |
+| `vortex/compositor.py` | lueur (bloom) et étalonnage |
 | `vortex/scene.py` | assemblage de la scène et animation |
 | `vortex/utils.py` | petits utilitaires Blender |
 | `render.sh` | rendu de l'animation et encodage MP4 |
 | `sound.py` | bande sonore synthétisée |
 | `check.sh`, `check.py` | vérifications automatiques, sans rendu |
 | `render_mini.sh` | aperçu rapide en toute petite résolution |
+| `suivi.sh` | suivi d'une vidéo filmée, de l'extraction des images à la scène |
+| `suivi/` | étapes du suivi (points, caméra, Porte) et éclairage du décor filmé |
+| `incrustation.py` | construit la scène incrustée et enregistre `incrustation.blend` |
+| `IMPROVEMENTS.md` | idées réalisées et pistes d'amélioration |
 | `LICENSE` | licence MIT |
 | `reference/` | images de référence, locales uniquement (non versionnées) |
 
